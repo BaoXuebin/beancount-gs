@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -22,6 +23,23 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
+
+type backupChecker struct {
+	beancount.CmdEngine
+	issues []string
+}
+
+func (b *backupChecker) Check(context.Context, string) ([]string, error) {
+	return b.issues, nil
+}
+
+func backupEngine(t *testing.T) beancount.QueryEngine {
+	if _, err := exec.LookPath("bean-check"); err == nil {
+		return beancount.CmdEngine{}
+	}
+	t.Log("bean-check unavailable, using simulated validation results")
+	return &backupChecker{}
+}
 
 func buildBackupZip(t *testing.T, entries map[string]string) []byte {
 	t.Helper()
@@ -62,11 +80,7 @@ func TestBackupImportNewAndInto(t *testing.T) {
 	}
 	defer store.Close()
 
-	user, err := store.UpsertGitHubUser(ctx, "111", "alice", "alice@example.com", "Alice")
-	if err != nil {
-		t.Fatal(err)
-	}
-	team, err := store.CreateTeamWithOwner(ctx, uuid.NewString(), "家庭", user.ID)
+	user, err := store.UpsertUser(ctx, "111", "alice", "alice@example.com", "Alice")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +102,7 @@ func TestBackupImportNewAndInto(t *testing.T) {
 	authed.POST("/ledgers", ledgerH.Create)
 	backupH := &BackupHandlers{
 		Store:    store,
-		Service:  &ledger.Service{Store: store, Engine: beancount.CmdEngine{}},
+		Service:  &ledger.Service{Store: store, Engine: backupEngine(t)},
 		DataRoot: dataRoot,
 	}
 	authed.POST("/ledgers/import", backupH.ImportAsNew)
@@ -103,7 +117,6 @@ func TestBackupImportNewAndInto(t *testing.T) {
 	})
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
-	_ = mw.WriteField("team_id", team.ID)
 	_ = mw.WriteField("name", "导入账本")
 	_ = mw.WriteField("operating_currency", "CNY")
 	fw, _ := mw.CreateFormFile("file", "backup.zip")
@@ -179,7 +192,6 @@ func TestBackupImportNewAndInto(t *testing.T) {
 	badZip := buildBackupZip(t, map[string]string{"readme.txt": "x"})
 	var body2 bytes.Buffer
 	mw2 := multipart.NewWriter(&body2)
-	_ = mw2.WriteField("team_id", team.ID)
 	_ = mw2.WriteField("name", "坏账本")
 	fw2, _ := mw2.CreateFormFile("file", "bad.zip")
 	_, _ = fw2.Write(badZip)
@@ -203,11 +215,7 @@ func TestBackupImportRootDirAndSkipValidation(t *testing.T) {
 	}
 	defer store.Close()
 
-	user, err := store.UpsertGitHubUser(ctx, "222", "bob", "bob@example.com", "Bob")
-	if err != nil {
-		t.Fatal(err)
-	}
-	team, err := store.CreateTeamWithOwner(ctx, uuid.NewString(), "家庭", user.ID)
+	user, err := store.UpsertUser(ctx, "222", "bob", "bob@example.com", "Bob")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,7 +230,7 @@ func TestBackupImportRootDirAndSkipValidation(t *testing.T) {
 	authed := router.Group("/api/v2", RequireSession(store, "bgs_session"))
 	backupH := &BackupHandlers{
 		Store:    store,
-		Service:  &ledger.Service{Store: store, Engine: beancount.CmdEngine{}},
+		Service:  &ledger.Service{Store: store, Engine: backupEngine(t)},
 		DataRoot: dataRoot,
 	}
 	authed.POST("/ledgers/import", backupH.ImportAsNew)
@@ -235,7 +243,6 @@ func TestBackupImportRootDirAndSkipValidation(t *testing.T) {
 	})
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
-	_ = mw.WriteField("team_id", team.ID)
 	_ = mw.WriteField("name", "带目录导入")
 	fw, _ := mw.CreateFormFile("file", "backup.zip")
 	_, _ = fw.Write(zipData)
@@ -268,13 +275,15 @@ func TestBackupImportRootDirAndSkipValidation(t *testing.T) {
 	}
 
 	// 2) 非法 bean：默认 422，skip_validation=1 时成功
+	if checker, ok := backupH.Service.Engine.(*backupChecker); ok {
+		checker.issues = []string{"invalid transaction"}
+	}
 	badZip := buildBackupZip(t, map[string]string{
 		"index.bean":       "option \"operating_currency\" \"CNY\"\ninclude \"./month/2024-07.bean\"\n",
 		"month/2024-07.bean": "2024-07-01 * \"a\" \"b\"\n  Expenses:Food 1.00 CNY\n  Assets:Cash\ntest\n",
 	})
 	var body2 bytes.Buffer
 	mw2 := multipart.NewWriter(&body2)
-	_ = mw2.WriteField("team_id", team.ID)
 	_ = mw2.WriteField("name", "跳过校验")
 	fw2, _ := mw2.CreateFormFile("file", "bad.zip")
 	_, _ = fw2.Write(badZip)
@@ -290,7 +299,6 @@ func TestBackupImportRootDirAndSkipValidation(t *testing.T) {
 
 	var body3 bytes.Buffer
 	mw3 := multipart.NewWriter(&body3)
-	_ = mw3.WriteField("team_id", team.ID)
 	_ = mw3.WriteField("name", "跳过校验")
 	_ = mw3.WriteField("skip_validation", "1")
 	fw3, _ := mw3.CreateFormFile("file", "bad.zip")

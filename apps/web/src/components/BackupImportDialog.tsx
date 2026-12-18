@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useState } from 'react'
 import { buttonVariants } from '@/components/ui/button'
 import {
@@ -18,7 +19,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { ApiError, request } from '@/api/client'
-import type { BackupImportResult, Ledger, Team } from '@/api/types'
+import type { BackupImportResult, Ledger } from '@/api/types'
 import { cn } from '@/lib/utils'
 
 type Mode = 'new' | 'existing'
@@ -26,19 +27,16 @@ type Mode = 'new' | 'existing'
 export function BackupImportDialog({
   open,
   onOpenChange,
-  teams,
   ledgers,
   onImported,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  teams: Team[]
   ledgers: Ledger[]
   onImported: () => void
 }) {
   const [mode, setMode] = useState<Mode>('new')
   const [file, setFile] = useState<File | null>(null)
-  const [teamId, setTeamId] = useState('')
   const [name, setName] = useState('')
   const [currency, setCurrency] = useState('CNY')
   const [ledgerId, setLedgerId] = useState('')
@@ -47,30 +45,9 @@ export function BackupImportDialog({
   const [result, setResult] = useState<BackupImportResult | null>(null)
   const [skipValidation, setSkipValidation] = useState(false)
 
-  const openChange = (next: boolean) => {
-    if (!next) {
-      onOpenChange(false)
-      return
-    }
-    setMode('new')
-    setFile(null)
-    setError(null)
-    setResult(null)
-    setTeamId(teams[0]?.id ?? '')
-    setLedgerId(ledgers[0]?.id ?? '')
-    setName('')
-    setCurrency('CNY')
-    setSkipValidation(false)
-    onOpenChange(true)
-  }
-
   const submit = async () => {
     if (!file) {
       setError('请选择 zip 备份文件')
-      return
-    }
-    if (mode === 'new' && !teamId) {
-      setError('请选择工作区')
       return
     }
     if (mode === 'new' && !name.trim()) {
@@ -89,7 +66,6 @@ export function BackupImportDialog({
       form.append('file', file)
       let res: BackupImportResult
       if (mode === 'new') {
-        form.append('team_id', teamId)
         form.append('name', name.trim())
         form.append('operating_currency', currency.trim() || 'CNY')
         if (skipValidation) form.append('skip_validation', '1')
@@ -120,16 +96,16 @@ export function BackupImportDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={openChange}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>导入 v1 账本 / 备份 zip</DialogTitle>
+          <DialogTitle>导入账本备份</DialogTitle>
           <DialogDescription>
-            解压并校验（目录结构 + bean-check）后导入；zip 必须包含根目录 index.bean
+            选择包含 index.bean 的 ZIP 备份，豆记将在导入前校验账本。
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex gap-1 rounded-lg border bg-muted/40 p-1">
+        {ledgers.length > 0 && !result && <div className="flex gap-1 rounded-lg border bg-muted/40 p-1">
           {(
             [
               ['new', '新建账本'],
@@ -154,29 +130,11 @@ export function BackupImportDialog({
               {label}
             </button>
           ))}
-        </div>
+        </div>}
 
         <div className="grid gap-4">
           {mode === 'new' ? (
             <>
-              <div className="grid gap-1.5">
-                <Label>工作区</Label>
-                <Select
-                  value={teamId || null}
-                  onValueChange={(value) => value && setTeamId(value)}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="选择工作区" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {teams.map((t) => (
-                      <SelectItem key={t.id} value={t.id}>
-                        {t.name}（{t.role}）
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
               <div className="grid gap-1.5">
                 <Label>账本名称</Label>
                 <Input
@@ -278,6 +236,7 @@ export function BackupImportDialog({
         </div>
 
         <DialogFooter>
+          {result?.ledger && <Link className={buttonVariants()} to={'/ledgers/' + result.ledger.id + '/dashboard'}>打开账本</Link>}
           <button
             type="button"
             className={buttonVariants({ variant: 'outline' })}

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beanly 豆记 · 品牌样张</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #f7f9f5; color: #152d26; font: 16px/1.6 system-ui, sans-serif }
+  main { max-width: 1000px; margin: auto; padding: 5vw }
+  header, section, footer { display: flex; align-items: center; gap: 20px; flex-wrap: wrap }
+  header { justify-content: space-between; font-size: 13px; letter-spacing: .12em }
+  a { color: #09664f }
+  section { margin: 24px 0 }
+  .hero { min-height: 320px; justify-content: center; background: white; border-radius: 28px; padding: 32px; gap: 3vw }
+  img { width: clamp(72px,12vw,134px) }
+  h1 { font-size: clamp(48px,9vw,98px); letter-spacing: -.065em; line-height: 1; margin: 0 }
+  h1 small { color: #09664f; font-size: .43em; letter-spacing: .08em; white-space: nowrap }
+  article { flex: 1 1 280px; padding: 32px; border-radius: 20px; background: white }
+  article:last-child { background: #101d19; color: #eff7f1 }
+  strong { display: block; font-size: 34px; font-variant-numeric: tabular-nums; letter-spacing: -.035em }
+  b { display: inline-block; margin-top: 20px; padding: 7px 18px; background: #09664f; color: white; border-radius: 10px }
+  article:last-child b { background: #9be7bc; color: #092e22 }
+  footer { gap: 0; border-radius: 16px; overflow: hidden; border: 1px solid #dbe5df }
+  span { flex: 1 1 140px; padding: 26px 16px; background: var(--ink); font-size: 14px }
+</style>
+<main>
+  <header>BEANLY　/　品牌样张 <a href="../apps/web/public/beanly.svg">查看 SVG 标志 ↗</a></header>
+  <section class="hero">
+    <img src="../apps/web/public/beanly.svg" alt="两颗豆子组成字母 B">
+    <h1>Beanly <small>豆记</small></h1>
+  </section>
+  <p>两颗豆子上下相扣，组成字母 B，也呼应一笔交易的借与贷。小尺寸只用图标，空间充足时配上中英文字标。</p>
+  <footer>
+    <span style="--ink:#075543;color:white">松柏绿　#075543</span>
+    <span style="--ink:#09664F;color:white">操作绿　#09664F</span>
+    <span style="--ink:#AEF3AD">嫩豆绿　#AEF3AD</span>
+    <span style="--ink:#F7F9F5">暖纸白　#F7F9F5</span>
+  </footer>
+  <section>
+    <article>本月结余<strong>¥ 8,620.50</strong><b>＋ 记一笔</b></article>
+    <article>本月结余<strong>¥ 8,620.50</strong><b>＋ 记一笔</b></article>
+  </section>
+  英文及数字使用 Geist，中文使用系统字体。金额采用等宽数字，方便逐行核对。主色用于操作与选中状态，收支方向配合文字或正负号表达。
+</main>
+</html>

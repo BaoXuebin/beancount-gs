@@ -8,21 +8,17 @@ import (
 )
 
 type Config struct {
-	Port               int    `yaml:"port"`
-	DBPath             string `yaml:"db_path"`
-	DataRoot           string `yaml:"data_root"`
-	TemplateDir        string `yaml:"template_dir"`
-	PublicURL          string `yaml:"public_url"`
-	FrontendURL        string `yaml:"frontend_url"`
-	SessionCookie      string `yaml:"session_cookie"`
-	StateCookie        string `yaml:"oauth_state_cookie"`
-	HTTPProxy          string `yaml:"http_proxy"`
-	GitHubClientID     string `yaml:"github_client_id"`
-	GitHubClientSecret string `yaml:"github_client_secret"`
-	AIProvider         string `yaml:"ai_provider"`
-	AIAPIKey           string `yaml:"ai_api_key"`
-	AIModel            string `yaml:"ai_model"`
-	AIBaseURL          string `yaml:"ai_base_url"`
+	Port          int    `yaml:"port"`
+	DBPath        string `yaml:"db_path"`
+	DataRoot      string `yaml:"data_root"`
+	TemplateDir   string `yaml:"template_dir"`
+	PublicURL     string `yaml:"public_url"`
+	SessionCookie string `yaml:"session_cookie"`
+	HTTPProxy     string `yaml:"http_proxy"`
+	AIProvider    string `yaml:"ai_provider"`
+	AIAPIKey      string `yaml:"ai_api_key"`
+	AIModel       string `yaml:"ai_model"`
+	AIBaseURL     string `yaml:"ai_base_url"`
 }
 
 // Defaults 返回默认配置。
@@ -33,30 +29,22 @@ func Defaults() Config {
 		DataRoot:      "data",
 		TemplateDir:   "../../template",
 		PublicURL:     "http://localhost:10000",
-		FrontendURL:   "",
 		SessionCookie: "bgs_session",
-		StateCookie:   "bgs_oauth_state",
 	}
 }
 
-const defaultFile = `# beancount-gs 服务配置
+const defaultFile = `# Beanly 豆记 服务配置
 port: 10000
 db_path: data/beancount-gs.db
 data_root: data
 template_dir: ../../template
 public_url: http://localhost:10000
-frontend_url: ""
 session_cookie: bgs_session
-oauth_state_cookie: bgs_oauth_state
 
-# 出站 HTTP 代理（可选）：访问 GitHub / AI 服务超时时使用，
+# 出站 HTTP 代理（可选）：访问 AI 服务超时时使用，
 # 例如本地代理 http://127.0.0.1:7890
 http_proxy: ""
 
-# GitHub OAuth（在 https://github.com/settings/developers 创建 OAuth App，
-# 回调地址为 public_url + /api/v2/auth/github/callback）
-github_client_id: ""
-github_client_secret: ""
 
 # AI（可选；provider: openai | compatible | ollama | deepseek，
 # deepseek 与 ollama 可不填 ai_base_url，会自动使用官方默认端点）
@@ -104,15 +92,7 @@ func (c *Config) applyDefaults() {
 	if c.PublicURL == "" {
 		c.PublicURL = fmt.Sprintf("http://localhost:%d", c.Port)
 	}
-	if c.FrontendURL == "" {
-		// 生产环境同域时前端与后端同址，登录后跳 public_url；
-		// 开发模式（Vite 5173）请显式设置 frontend_url
-		c.FrontendURL = c.PublicURL
-	}
 	if c.SessionCookie == "" {
 		c.SessionCookie = def.SessionCookie
-	}
-	if c.StateCookie == "" {
-		c.StateCookie = def.StateCookie
 	}
 }

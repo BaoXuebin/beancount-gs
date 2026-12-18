@@ -1,9 +1,17 @@
 package beancount
 
 import (
+	"context"
 	"strings"
 	"testing"
 )
+
+func TestMissingBeanCheck(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	if _, err := (CmdEngine{}).Check(context.Background(), "index.bean"); err == nil {
+		t.Fatal("missing bean-check must not count as a valid ledger")
+	}
+}
 
 func TestParseCSV(t *testing.T) {
 	in := `id,date,payee,narration,tags,account,number,currency,cost_number

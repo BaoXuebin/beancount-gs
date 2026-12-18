@@ -25,12 +25,9 @@ type ServerInterface interface {
 	// 审计日志（owner）
 	// (GET /audit-logs)
 	GetAuditLogs(c *gin.Context, params GetAuditLogsParams)
-	// GitHub OAuth 回调
-	// (GET /auth/github/callback)
-	GetAuthGithubCallback(c *gin.Context, params GetAuthGithubCallbackParams)
-	// 跳转 GitHub 授权
-	// (GET /auth/github/login)
-	GetAuthGithubLogin(c *gin.Context)
+	// 本地账号登录
+	// (POST /auth/local)
+	PostAuthLocal(c *gin.Context)
 	// 登出（销毁会话）
 	// (POST /auth/logout)
 	PostAuthLogout(c *gin.Context)
@@ -124,9 +121,12 @@ type ServerInterface interface {
 	// 账本成员与角色
 	// (GET /ledgers/{ledger_id}/members)
 	GetLedgersLedgerIdMembers(c *gin.Context, ledgerId LedgerId)
-	// 邀请成员（owner）
+	// 添加成员或调整角色（仅所有者）
 	// (POST /ledgers/{ledger_id}/members)
 	PostLedgersLedgerIdMembers(c *gin.Context, ledgerId LedgerId)
+	// 移除账本成员（仅所有者）
+	// (DELETE /ledgers/{ledger_id}/members/{user_id})
+	DeleteLedgersLedgerIdMembersUserId(c *gin.Context, ledgerId LedgerId, userId UserId)
 	// 有交易的月份列表（最近在前）
 	// (GET /ledgers/{ledger_id}/months)
 	GetLedgersLedgerIdMonths(c *gin.Context, ledgerId LedgerId)
@@ -190,24 +190,18 @@ type ServerInterface interface {
 	// MCP Server（Streamable HTTP）
 	// (POST /mcp)
 	PostMcp(c *gin.Context)
-	// 当前用户所在工作区列表
-	// (GET /teams)
-	GetTeams(c *gin.Context)
-	// 新建工作区（创建者成为 owner）
-	// (POST /teams)
-	PostTeams(c *gin.Context)
-	// 工作区成员列表
-	// (GET /teams/{team_id}/members)
-	GetTeamsTeamIdMembers(c *gin.Context, teamId TeamId)
-	// 邀请成员（owner 权限）
-	// (POST /teams/{team_id}/members)
-	PostTeamsTeamIdMembers(c *gin.Context, teamId TeamId)
-	// 移除成员
-	// (DELETE /teams/{team_id}/members/{user_id})
-	DeleteTeamsTeamIdMembersUserId(c *gin.Context, teamId TeamId, userId UserId)
-	// 修改成员角色
-	// (PATCH /teams/{team_id}/members/{user_id})
-	PatchTeamsTeamIdMembersUserId(c *gin.Context, teamId TeamId, userId UserId)
+	// 查询首次部署状态
+	// (GET /setup)
+	GetSetup(c *gin.Context)
+	// 初始化本地管理员并登录
+	// (POST /setup)
+	PostSetup(c *gin.Context)
+	// 实例管理员查看本地用户
+	// (GET /users)
+	GetUsers(c *gin.Context)
+	// 创建用户或按 ID 启用未设置密码的旧用户
+	// (POST /users)
+	PostUsers(c *gin.Context)
 	// 当前用户信息
 	// (GET /users/me)
 	GetUsersMe(c *gin.Context)
@@ -322,40 +316,8 @@ func (siw *ServerInterfaceWrapper) GetAuditLogs(c *gin.Context) {
 	siw.Handler.GetAuditLogs(c, params)
 }
 
-// GetAuthGithubCallback operation middleware
-func (siw *ServerInterfaceWrapper) GetAuthGithubCallback(c *gin.Context) {
-
-	var err error
-
-	c.Set(CookieAuthScopes, []string{})
-
-	c.Set(BearerAuthScopes, []string{})
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params GetAuthGithubCallbackParams
-
-	// ------------- Required query parameter "code" -------------
-
-	if paramValue := c.Query("code"); paramValue != "" {
-
-	} else {
-		siw.ErrorHandler(c, fmt.Errorf("Query argument code is required, but not found"), http.StatusBadRequest)
-		return
-	}
-
-	err = runtime.BindQueryParameter("form", true, true, "code", c.Request.URL.Query(), &params.Code)
-	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter code: %w", err), http.StatusBadRequest)
-		return
-	}
-
-	// ------------- Optional query parameter "state" -------------
-
-	err = runtime.BindQueryParameter("form", true, false, "state", c.Request.URL.Query(), &params.State)
-	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter state: %w", err), http.StatusBadRequest)
-		return
-	}
+// PostAuthLocal operation middleware
+func (siw *ServerInterfaceWrapper) PostAuthLocal(c *gin.Context) {
 
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
@@ -364,24 +326,7 @@ func (siw *ServerInterfaceWrapper) GetAuthGithubCallback(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.GetAuthGithubCallback(c, params)
-}
-
-// GetAuthGithubLogin operation middleware
-func (siw *ServerInterfaceWrapper) GetAuthGithubLogin(c *gin.Context) {
-
-	c.Set(CookieAuthScopes, []string{})
-
-	c.Set(BearerAuthScopes, []string{})
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		middleware(c)
-		if c.IsAborted() {
-			return
-		}
-	}
-
-	siw.Handler.GetAuthGithubLogin(c)
+	siw.Handler.PostAuthLocal(c)
 }
 
 // PostAuthLogout operation middleware
@@ -1476,6 +1421,43 @@ func (siw *ServerInterfaceWrapper) PostLedgersLedgerIdMembers(c *gin.Context) {
 	siw.Handler.PostLedgersLedgerIdMembers(c, ledgerId)
 }
 
+// DeleteLedgersLedgerIdMembersUserId operation middleware
+func (siw *ServerInterfaceWrapper) DeleteLedgersLedgerIdMembersUserId(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "ledger_id" -------------
+	var ledgerId LedgerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ledger_id", c.Param("ledger_id"), &ledgerId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter ledger_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "user_id" -------------
+	var userId UserId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "user_id", c.Param("user_id"), &userId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter user_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	c.Set(BearerAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DeleteLedgersLedgerIdMembersUserId(c, ledgerId, userId)
+}
+
 // GetLedgersLedgerIdMonths operation middleware
 func (siw *ServerInterfaceWrapper) GetLedgersLedgerIdMonths(c *gin.Context) {
 
@@ -2020,6 +2002,14 @@ func (siw *ServerInterfaceWrapper) GetLedgersLedgerIdTransactions(c *gin.Context
 		return
 	}
 
+	// ------------- Optional query parameter "account_type" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "account_type", c.Request.URL.Query(), &params.AccountType)
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter account_type: %w", err), http.StatusBadRequest)
+		return
+	}
+
 	// ------------- Optional query parameter "q" -------------
 
 	err = runtime.BindQueryParameter("form", true, false, "q", c.Request.URL.Query(), &params.Q)
@@ -2425,12 +2415,8 @@ func (siw *ServerInterfaceWrapper) PostMcp(c *gin.Context) {
 	siw.Handler.PostMcp(c)
 }
 
-// GetTeams operation middleware
-func (siw *ServerInterfaceWrapper) GetTeams(c *gin.Context) {
-
-	c.Set(CookieAuthScopes, []string{})
-
-	c.Set(BearerAuthScopes, []string{})
+// GetSetup operation middleware
+func (siw *ServerInterfaceWrapper) GetSetup(c *gin.Context) {
 
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
@@ -2439,15 +2425,11 @@ func (siw *ServerInterfaceWrapper) GetTeams(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.GetTeams(c)
+	siw.Handler.GetSetup(c)
 }
 
-// PostTeams operation middleware
-func (siw *ServerInterfaceWrapper) PostTeams(c *gin.Context) {
-
-	c.Set(CookieAuthScopes, []string{})
-
-	c.Set(BearerAuthScopes, []string{})
+// PostSetup operation middleware
+func (siw *ServerInterfaceWrapper) PostSetup(c *gin.Context) {
 
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
@@ -2456,22 +2438,11 @@ func (siw *ServerInterfaceWrapper) PostTeams(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.PostTeams(c)
+	siw.Handler.PostSetup(c)
 }
 
-// GetTeamsTeamIdMembers operation middleware
-func (siw *ServerInterfaceWrapper) GetTeamsTeamIdMembers(c *gin.Context) {
-
-	var err error
-
-	// ------------- Path parameter "team_id" -------------
-	var teamId TeamId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "team_id", c.Param("team_id"), &teamId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
-	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter team_id: %w", err), http.StatusBadRequest)
-		return
-	}
+// GetUsers operation middleware
+func (siw *ServerInterfaceWrapper) GetUsers(c *gin.Context) {
 
 	c.Set(CookieAuthScopes, []string{})
 
@@ -2484,22 +2455,11 @@ func (siw *ServerInterfaceWrapper) GetTeamsTeamIdMembers(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.GetTeamsTeamIdMembers(c, teamId)
+	siw.Handler.GetUsers(c)
 }
 
-// PostTeamsTeamIdMembers operation middleware
-func (siw *ServerInterfaceWrapper) PostTeamsTeamIdMembers(c *gin.Context) {
-
-	var err error
-
-	// ------------- Path parameter "team_id" -------------
-	var teamId TeamId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "team_id", c.Param("team_id"), &teamId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
-	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter team_id: %w", err), http.StatusBadRequest)
-		return
-	}
+// PostUsers operation middleware
+func (siw *ServerInterfaceWrapper) PostUsers(c *gin.Context) {
 
 	c.Set(CookieAuthScopes, []string{})
 
@@ -2512,81 +2472,7 @@ func (siw *ServerInterfaceWrapper) PostTeamsTeamIdMembers(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.PostTeamsTeamIdMembers(c, teamId)
-}
-
-// DeleteTeamsTeamIdMembersUserId operation middleware
-func (siw *ServerInterfaceWrapper) DeleteTeamsTeamIdMembersUserId(c *gin.Context) {
-
-	var err error
-
-	// ------------- Path parameter "team_id" -------------
-	var teamId TeamId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "team_id", c.Param("team_id"), &teamId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
-	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter team_id: %w", err), http.StatusBadRequest)
-		return
-	}
-
-	// ------------- Path parameter "user_id" -------------
-	var userId UserId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "user_id", c.Param("user_id"), &userId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
-	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter user_id: %w", err), http.StatusBadRequest)
-		return
-	}
-
-	c.Set(CookieAuthScopes, []string{})
-
-	c.Set(BearerAuthScopes, []string{})
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		middleware(c)
-		if c.IsAborted() {
-			return
-		}
-	}
-
-	siw.Handler.DeleteTeamsTeamIdMembersUserId(c, teamId, userId)
-}
-
-// PatchTeamsTeamIdMembersUserId operation middleware
-func (siw *ServerInterfaceWrapper) PatchTeamsTeamIdMembersUserId(c *gin.Context) {
-
-	var err error
-
-	// ------------- Path parameter "team_id" -------------
-	var teamId TeamId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "team_id", c.Param("team_id"), &teamId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
-	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter team_id: %w", err), http.StatusBadRequest)
-		return
-	}
-
-	// ------------- Path parameter "user_id" -------------
-	var userId UserId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "user_id", c.Param("user_id"), &userId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
-	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter user_id: %w", err), http.StatusBadRequest)
-		return
-	}
-
-	c.Set(CookieAuthScopes, []string{})
-
-	c.Set(BearerAuthScopes, []string{})
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		middleware(c)
-		if c.IsAborted() {
-			return
-		}
-	}
-
-	siw.Handler.PatchTeamsTeamIdMembersUserId(c, teamId, userId)
+	siw.Handler.PostUsers(c)
 }
 
 // GetUsersMe operation middleware
@@ -2637,8 +2523,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/api-keys", wrapper.PostApiKeys)
 	router.DELETE(options.BaseURL+"/api-keys/:key_id", wrapper.DeleteApiKeysKeyId)
 	router.GET(options.BaseURL+"/audit-logs", wrapper.GetAuditLogs)
-	router.GET(options.BaseURL+"/auth/github/callback", wrapper.GetAuthGithubCallback)
-	router.GET(options.BaseURL+"/auth/github/login", wrapper.GetAuthGithubLogin)
+	router.POST(options.BaseURL+"/auth/local", wrapper.PostAuthLocal)
 	router.POST(options.BaseURL+"/auth/logout", wrapper.PostAuthLogout)
 	router.GET(options.BaseURL+"/ledgers", wrapper.GetLedgers)
 	router.POST(options.BaseURL+"/ledgers", wrapper.PostLedgers)
@@ -2671,6 +2556,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/ledgers/:ledger_id/imports/:source/confirm", wrapper.PostLedgersLedgerIdImportsSourceConfirm)
 	router.GET(options.BaseURL+"/ledgers/:ledger_id/members", wrapper.GetLedgersLedgerIdMembers)
 	router.POST(options.BaseURL+"/ledgers/:ledger_id/members", wrapper.PostLedgersLedgerIdMembers)
+	router.DELETE(options.BaseURL+"/ledgers/:ledger_id/members/:user_id", wrapper.DeleteLedgersLedgerIdMembersUserId)
 	router.GET(options.BaseURL+"/ledgers/:ledger_id/months", wrapper.GetLedgersLedgerIdMonths)
 	router.GET(options.BaseURL+"/ledgers/:ledger_id/revision", wrapper.GetLedgersLedgerIdRevision)
 	router.GET(options.BaseURL+"/ledgers/:ledger_id/source-files", wrapper.GetLedgersLedgerIdSourceFiles)
@@ -2692,11 +2578,9 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.PUT(options.BaseURL+"/ledgers/:ledger_id/transactions/:transaction_id/raw", wrapper.PutLedgersLedgerIdTransactionsTransactionIdRaw)
 	router.GET(options.BaseURL+"/mcp", wrapper.GetMcp)
 	router.POST(options.BaseURL+"/mcp", wrapper.PostMcp)
-	router.GET(options.BaseURL+"/teams", wrapper.GetTeams)
-	router.POST(options.BaseURL+"/teams", wrapper.PostTeams)
-	router.GET(options.BaseURL+"/teams/:team_id/members", wrapper.GetTeamsTeamIdMembers)
-	router.POST(options.BaseURL+"/teams/:team_id/members", wrapper.PostTeamsTeamIdMembers)
-	router.DELETE(options.BaseURL+"/teams/:team_id/members/:user_id", wrapper.DeleteTeamsTeamIdMembersUserId)
-	router.PATCH(options.BaseURL+"/teams/:team_id/members/:user_id", wrapper.PatchTeamsTeamIdMembersUserId)
+	router.GET(options.BaseURL+"/setup", wrapper.GetSetup)
+	router.POST(options.BaseURL+"/setup", wrapper.PostSetup)
+	router.GET(options.BaseURL+"/users", wrapper.GetUsers)
+	router.POST(options.BaseURL+"/users", wrapper.PostUsers)
 	router.GET(options.BaseURL+"/users/me", wrapper.GetUsersMe)
 }

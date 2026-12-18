@@ -83,11 +83,17 @@ const (
 	Pending MembershipStatus = "pending"
 )
 
+// Defines values for MembershipInviteRole.
+const (
+	MembershipInviteRoleEditor MembershipInviteRole = "editor"
+	MembershipInviteRoleViewer MembershipInviteRole = "viewer"
+)
+
 // Defines values for Role.
 const (
-	Editor Role = "editor"
-	Owner  Role = "owner"
-	Viewer Role = "viewer"
+	RoleEditor Role = "editor"
+	RoleOwner  Role = "owner"
+	RoleViewer Role = "viewer"
 )
 
 // Defines values for TransactionFlag.
@@ -144,6 +150,15 @@ const (
 	Avg   GetLedgersLedgerIdStatsPayeeParamsType = "avg"
 	Count GetLedgersLedgerIdStatsPayeeParamsType = "count"
 	Total GetLedgersLedgerIdStatsPayeeParamsType = "total"
+)
+
+// Defines values for GetLedgersLedgerIdTransactionsParamsAccountType.
+const (
+	Assets      GetLedgersLedgerIdTransactionsParamsAccountType = "Assets"
+	Equity      GetLedgersLedgerIdTransactionsParamsAccountType = "Equity"
+	Expenses    GetLedgersLedgerIdTransactionsParamsAccountType = "Expenses"
+	Income      GetLedgersLedgerIdTransactionsParamsAccountType = "Income"
+	Liabilities GetLedgersLedgerIdTransactionsParamsAccountType = "Liabilities"
 )
 
 // Defines values for GetLedgersLedgerIdTransactionsParamsOrder.
@@ -316,7 +331,7 @@ type ApiKeyScope string
 type AuditLog struct {
 	Action string `json:"action"`
 
-	// Actor GitHub 登录名或 API Key 名称
+	// Actor 账号名或 API Key 名称
 	Actor     *string                 `json:"actor,omitempty"`
 	CreatedAt time.Time               `json:"created_at"`
 	Detail    *map[string]interface{} `json:"detail,omitempty"`
@@ -405,7 +420,6 @@ type Ledger struct {
 	Revision          int                 `json:"revision"`
 	Role              Role                `json:"role"`
 	StartDate         *openapi_types.Date `json:"start_date,omitempty"`
-	TeamId            *string             `json:"team_id,omitempty"`
 }
 
 // LedgerCreate defines model for LedgerCreate.
@@ -415,13 +429,20 @@ type LedgerCreate struct {
 	OpeningBalances   *string             `json:"opening_balances,omitempty"`
 	OperatingCurrency string              `json:"operating_currency"`
 	StartDate         *openapi_types.Date `json:"start_date,omitempty"`
-	TeamId            string              `json:"team_id"`
+}
+
+// LocalAccount defines model for LocalAccount.
+type LocalAccount struct {
+	Active  bool   `json:"active"`
+	Id      string `json:"id"`
+	IsAdmin bool   `json:"is_admin"`
+	Login   string `json:"login"`
 }
 
 // Membership defines model for Membership.
 type Membership struct {
 	DisplayName *string           `json:"display_name,omitempty"`
-	GithubLogin string            `json:"github_login"`
+	Login       string            `json:"login"`
 	Role        Role              `json:"role"`
 	Status      *MembershipStatus `json:"status,omitempty"`
 	UserId      string            `json:"user_id"`
@@ -432,9 +453,12 @@ type MembershipStatus string
 
 // MembershipInvite defines model for MembershipInvite.
 type MembershipInvite struct {
-	GithubLoginOrEmail string `json:"github_login_or_email"`
-	Role               Role   `json:"role"`
+	Login string               `json:"login"`
+	Role  MembershipInviteRole `json:"role"`
 }
+
+// MembershipInviteRole defines model for MembershipInvite.Role.
+type MembershipInviteRole string
 
 // Posting defines model for Posting.
 type Posting struct {
@@ -446,11 +470,6 @@ type Posting struct {
 
 // Role defines model for Role.
 type Role string
-
-// RoleUpdate defines model for RoleUpdate.
-type RoleUpdate struct {
-	Role Role `json:"role"`
-}
 
 // StatsPayee defines model for StatsPayee.
 type StatsPayee struct {
@@ -464,21 +483,6 @@ type StatsPoint struct {
 	Amount            *string `json:"amount,omitempty"`
 	Date              *string `json:"date,omitempty"`
 	OperatingCurrency *string `json:"operating_currency,omitempty"`
-}
-
-// Team defines model for Team.
-type Team struct {
-	CreatedAt   *time.Time `json:"created_at,omitempty"`
-	Id          string     `json:"id"`
-	LedgerCount *int       `json:"ledger_count,omitempty"`
-	MemberCount *int       `json:"member_count,omitempty"`
-	Name        string     `json:"name"`
-	Role        Role       `json:"role"`
-}
-
-// TeamCreate defines model for TeamCreate.
-type TeamCreate struct {
-	Name string `json:"name"`
 }
 
 // Transaction defines model for Transaction.
@@ -528,8 +532,9 @@ type User struct {
 	CreatedAt   *time.Time `json:"created_at,omitempty"`
 	DisplayName string     `json:"display_name"`
 	Email       *string    `json:"email"`
-	GithubLogin string     `json:"github_login"`
 	Id          string     `json:"id"`
+	IsAdmin     *bool      `json:"is_admin,omitempty"`
+	Login       string     `json:"login"`
 }
 
 // AccountParam defines model for AccountParam.
@@ -543,9 +548,6 @@ type LedgerId = string
 
 // Month defines model for Month.
 type Month = string
-
-// TeamId defines model for TeamId.
-type TeamId = string
 
 // TransactionId defines model for TransactionId.
 type TransactionId = string
@@ -583,10 +585,10 @@ type GetAuditLogsParams struct {
 	Limit    *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
-// GetAuthGithubCallbackParams defines parameters for GetAuthGithubCallback.
-type GetAuthGithubCallbackParams struct {
-	Code  string  `form:"code" json:"code"`
-	State *string `form:"state,omitempty" json:"state,omitempty"`
+// PostAuthLocalJSONBody defines parameters for PostAuthLocal.
+type PostAuthLocalJSONBody struct {
+	Login    string  `json:"login"`
+	Password *string `json:"password,omitempty"`
 }
 
 // PostLedgersImportMultipartBody defines parameters for PostLedgersImport.
@@ -599,8 +601,7 @@ type PostLedgersImportMultipartBody struct {
 	OperatingCurrency *string `json:"operating_currency,omitempty"`
 
 	// SkipValidation 跳过 bean-check 语法校验（用于迁移非标准语法的历史账本）
-	SkipValidation *bool  `json:"skip_validation,omitempty"`
-	TeamId         string `json:"team_id"`
+	SkipValidation *bool `json:"skip_validation,omitempty"`
 }
 
 // DeleteLedgersLedgerIdParams defines parameters for DeleteLedgersLedgerId.
@@ -789,6 +790,9 @@ type GetLedgersLedgerIdTransactionsParams struct {
 	// Account 账户精确匹配
 	Account *string `form:"account,omitempty" json:"account,omitempty"`
 
+	// AccountType 账户根类型前缀匹配
+	AccountType *GetLedgersLedgerIdTransactionsParamsAccountType `form:"account_type,omitempty" json:"account_type,omitempty"`
+
 	// Q 收款方 / 描述模糊搜索
 	Q      *string                                    `form:"q,omitempty" json:"q,omitempty"`
 	Tag    *string                                    `form:"tag,omitempty" json:"tag,omitempty"`
@@ -796,6 +800,9 @@ type GetLedgersLedgerIdTransactionsParams struct {
 	Offset *int                                       `form:"offset,omitempty" json:"offset,omitempty"`
 	Order  *GetLedgersLedgerIdTransactionsParamsOrder `form:"order,omitempty" json:"order,omitempty"`
 }
+
+// GetLedgersLedgerIdTransactionsParamsAccountType defines parameters for GetLedgersLedgerIdTransactions.
+type GetLedgersLedgerIdTransactionsParamsAccountType string
 
 // GetLedgersLedgerIdTransactionsParamsOrder defines parameters for GetLedgersLedgerIdTransactions.
 type GetLedgersLedgerIdTransactionsParamsOrder string
@@ -827,8 +834,25 @@ type PutLedgersLedgerIdTransactionsTransactionIdRawParams struct {
 	IfRevisionMatch IfRevisionMatch `json:"If-Revision-Match"`
 }
 
+// PostSetupJSONBody defines parameters for PostSetup.
+type PostSetupJSONBody struct {
+	Code     *string `json:"code,omitempty"`
+	Login    string  `json:"login"`
+	Password *string `json:"password,omitempty"`
+}
+
+// PostUsersJSONBody defines parameters for PostUsers.
+type PostUsersJSONBody struct {
+	Id       *string `json:"id,omitempty"`
+	Login    string  `json:"login"`
+	Password *string `json:"password,omitempty"`
+}
+
 // PostApiKeysJSONRequestBody defines body for PostApiKeys for application/json ContentType.
 type PostApiKeysJSONRequestBody PostApiKeysJSONBody
+
+// PostAuthLocalJSONRequestBody defines body for PostAuthLocal for application/json ContentType.
+type PostAuthLocalJSONRequestBody PostAuthLocalJSONBody
 
 // PostLedgersJSONRequestBody defines body for PostLedgers for application/json ContentType.
 type PostLedgersJSONRequestBody = LedgerCreate
@@ -902,11 +926,8 @@ type PutLedgersLedgerIdTransactionsTransactionIdJSONRequestBody = TransactionCre
 // PutLedgersLedgerIdTransactionsTransactionIdRawTextRequestBody defines body for PutLedgersLedgerIdTransactionsTransactionIdRaw for text/plain ContentType.
 type PutLedgersLedgerIdTransactionsTransactionIdRawTextRequestBody = PutLedgersLedgerIdTransactionsTransactionIdRawTextBody
 
-// PostTeamsJSONRequestBody defines body for PostTeams for application/json ContentType.
-type PostTeamsJSONRequestBody = TeamCreate
+// PostSetupJSONRequestBody defines body for PostSetup for application/json ContentType.
+type PostSetupJSONRequestBody PostSetupJSONBody
 
-// PostTeamsTeamIdMembersJSONRequestBody defines body for PostTeamsTeamIdMembers for application/json ContentType.
-type PostTeamsTeamIdMembersJSONRequestBody = MembershipInvite
-
-// PatchTeamsTeamIdMembersUserIdJSONRequestBody defines body for PatchTeamsTeamIdMembersUserId for application/json ContentType.
-type PatchTeamsTeamIdMembersUserIdJSONRequestBody = RoleUpdate
+// PostUsersJSONRequestBody defines body for PostUsers for application/json ContentType.
+type PostUsersJSONRequestBody PostUsersJSONBody

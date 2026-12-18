@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func (s *Store) UpsertGitHubUser(ctx context.Context, githubID, githubLogin, email, displayName string) (User, error) {
+func (s *Store) UpsertUser(ctx context.Context, externalID, login, email, displayName string) (User, error) {
 	now := time.Now().UTC().Format(time.RFC3339)
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -21,16 +21,16 @@ func (s *Store) UpsertGitHubUser(ctx context.Context, githubID, githubLogin, ema
 	var u User
 	err = tx.QueryRowContext(ctx, `
 		SELECT id, github_id, github_login, COALESCE(email, ''), display_name, created_at
-		FROM users WHERE github_id = ?`, githubID).
-		Scan(&u.ID, &u.GitHubID, &u.GitHubLogin, &u.Email, &u.DisplayName, &u.CreatedAt)
+		FROM users WHERE github_id = ?`, externalID).
+		Scan(&u.ID, &u.ExternalID, &u.Login, &u.Email, &u.DisplayName, &u.CreatedAt)
 	switch {
 	case err == nil:
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE users SET github_login = ?, email = COALESCE(?, email), display_name = COALESCE(?, display_name)
-			WHERE id = ?`, githubLogin, email, displayName, u.ID); err != nil {
+			WHERE id = ?`, login, email, displayName, u.ID); err != nil {
 			return User{}, err
 		}
-		u.GitHubLogin = githubLogin
+		u.Login = login
 		if email != "" {
 			u.Email = email
 		}
@@ -40,8 +40,8 @@ func (s *Store) UpsertGitHubUser(ctx context.Context, githubID, githubLogin, ema
 	case errors.Is(err, sql.ErrNoRows):
 		u = User{
 			ID:          uuid.NewString(),
-			GitHubID:    githubID,
-			GitHubLogin: githubLogin,
+			ExternalID:  externalID,
+			Login:       login,
 			Email:       email,
 			DisplayName: displayName,
 			CreatedAt:   now,
@@ -49,7 +49,7 @@ func (s *Store) UpsertGitHubUser(ctx context.Context, githubID, githubLogin, ema
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO users (id, github_id, github_login, email, display_name, created_at)
 			VALUES (?, ?, ?, ?, ?, ?)`,
-			u.ID, u.GitHubID, u.GitHubLogin, u.Email, u.DisplayName, u.CreatedAt); err != nil {
+			u.ID, u.ExternalID, u.Login, u.Email, u.DisplayName, u.CreatedAt); err != nil {
 			return User{}, err
 		}
 	default:
@@ -66,7 +66,7 @@ func (s *Store) GetUserByID(ctx context.Context, id string) (*User, error) {
 	err := s.db.QueryRowContext(ctx, `
 		SELECT id, github_id, github_login, COALESCE(email, ''), display_name, created_at
 		FROM users WHERE id = ?`, id).
-		Scan(&u.ID, &u.GitHubID, &u.GitHubLogin, &u.Email, &u.DisplayName, &u.CreatedAt)
+		Scan(&u.ID, &u.ExternalID, &u.Login, &u.Email, &u.DisplayName, &u.CreatedAt)
 	if err != nil {
 		return nil, fmt.Errorf("get user: %w", err)
 	}

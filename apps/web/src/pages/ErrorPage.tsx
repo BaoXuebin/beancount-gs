@@ -16,11 +16,8 @@ export function ErrorPage({ code = 404 }: { code?: 403 | 404 }) {
               : '链接可能已失效，或账本已被删除 / 你没有访问权限。'}
           </p>
           <div className="flex gap-2">
-            <Link to={is403 ? '/workspaces' : '/ledgers'} className={buttonVariants({ variant: 'outline' })}>
+            <Link to="/ledgers" className={buttonVariants({ variant: 'outline' })}>
               {is403 ? '切换账本' : '前往账本列表'}
-            </Link>
-            <Link to="/workspaces" className={buttonVariants()}>
-              前往工作区
             </Link>
           </div>
         </CardContent>

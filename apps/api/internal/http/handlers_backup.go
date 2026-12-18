@@ -87,7 +87,6 @@ func (h *BackupHandlers) ImportAsNew(c *gin.Context) {
 		BadRequest(c, "multipart 解析失败："+err.Error())
 		return
 	}
-	teamID := strings.TrimSpace(c.Request.FormValue("team_id"))
 	name := strings.TrimSpace(c.Request.FormValue("name"))
 	currency := strings.TrimSpace(c.Request.FormValue("operating_currency"))
 	if currency == "" {
@@ -107,14 +106,8 @@ func (h *BackupHandlers) ImportAsNew(c *gin.Context) {
 	defer file.Close()
 
 	ctx := c.Request.Context()
-	role, err := h.Store.TeamRole(ctx, teamID, user.ID)
-	if err != nil || (role != "owner" && role != "editor") {
-		Error(c, http.StatusForbidden, "FORBIDDEN", "需要工作区 editor 及以上权限", nil)
-		return
-	}
-
 	ledgerID := uuid.NewString()
-	dataPath := filepath.Join(h.DataRoot, "teams", teamID, "ledgers", ledgerID)
+	dataPath := filepath.Join(h.DataRoot, "ledgers", ledgerID)
 	files, warnings, err := h.extractBackup(ctx, file, dataPath, skipCheck)
 	if err != nil {
 		_ = os.RemoveAll(dataPath)
@@ -123,7 +116,6 @@ func (h *BackupHandlers) ImportAsNew(c *gin.Context) {
 	}
 	l, err := h.Store.CreateLedgerWithOwner(ctx, db.NewLedgerParams{
 		ID:                ledgerID,
-		TeamID:            teamID,
 		Name:              name,
 		DataPath:          dataPath,
 		OperatingCurrency: currency,
@@ -137,7 +129,7 @@ func (h *BackupHandlers) ImportAsNew(c *gin.Context) {
 	}
 	detail, _ := json.Marshal(map[string]any{"files": len(files)})
 	if err := h.Store.InsertAuditLog(ctx, db.AuditParams{
-		LedgerID: l.ID, UserID: user.ID, Actor: user.GitHubLogin,
+		LedgerID: l.ID, UserID: user.ID, Actor: user.Login,
 		Action: "import_backup_new", Object: ledgerID, Detail: string(detail),
 	}); err != nil {
 		slog.Warn("audit log failed", "err", err)
@@ -156,9 +148,8 @@ func (h *BackupHandlers) ImportInto(c *gin.Context) {
 		Error(c, http.StatusUnauthorized, "UNAUTHORIZED", "未登录", nil)
 		return
 	}
-	revision, err := parseRevisionHeader(c)
-	if err != nil {
-		Error(c, http.StatusUnprocessableEntity, "VALIDATION", "缺少或非法的 If-Revision-Match 头", nil)
+	revision, ok := requireRevision(c)
+	if !ok {
 		return
 	}
 	if err := c.Request.ParseMultipartForm(64 << 20); err != nil {
@@ -183,7 +174,7 @@ func (h *BackupHandlers) ImportInto(c *gin.Context) {
 		return
 	}
 	newRev, err := h.Service.ImportBackup(ctx, *l, tmp, revision, ledger.Actor{
-		UserID: user.ID, Login: user.GitHubLogin,
+		UserID: user.ID, Login: user.Login,
 	})
 	if err != nil {
 		if errors.Is(err, db.ErrRevisionConflict) {

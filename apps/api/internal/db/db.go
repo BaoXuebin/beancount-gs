@@ -129,6 +129,23 @@ var migrations = []string{
 		PRIMARY KEY (ledger_id, prefix)
 	);`,
 	`ALTER TABLE api_keys ADD COLUMN prefix TEXT NOT NULL DEFAULT '';`,
+	`CREATE TABLE local_admin (
+		singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+		user_id TEXT NOT NULL UNIQUE REFERENCES users(id),
+		password_hash BLOB NOT NULL
+	);`,
+	// Keep existing data_path values. Dropping teams first would cascade to ledgers.
+	`DROP INDEX idx_ledgers_team;
+	ALTER TABLE ledgers DROP COLUMN team_id;
+	DROP TABLE team_members;
+	DROP TABLE teams;
+	ALTER TABLE users ADD COLUMN password_hash BLOB;
+	ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0;
+	UPDATE users SET is_admin=1, password_hash=(SELECT password_hash FROM local_admin)
+		WHERE id IN (SELECT user_id FROM local_admin);
+	DROP TABLE local_admin;
+	CREATE UNIQUE INDEX one_admin ON users(is_admin) WHERE is_admin=1;
+	CREATE UNIQUE INDEX local_login ON users(github_login) WHERE password_hash IS NOT NULL;`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

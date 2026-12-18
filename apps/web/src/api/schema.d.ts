@@ -4,14 +4,14 @@
  */
 
 export interface paths {
-    "/auth/github/login": {
+    "/setup": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** 跳转 GitHub 授权 */
+        /** 查询首次部署状态 */
         get: {
             parameters: {
                 query?: never;
@@ -21,8 +21,63 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description 重定向到 GitHub OAuth 授权页 */
-                302: {
+                /** @description 是否需要初始化、是否存在旧用户 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            required: boolean;
+                            legacy: boolean;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** 初始化本地管理员并登录 */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        login: string;
+                        /** Format: password */
+                        password: string;
+                        code: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description 初始化成功 */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description 输入无效 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description 初始化码无效 */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description 实例已初始化 */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -30,46 +85,56 @@ export interface paths {
                 };
             };
         };
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/auth/github/callback": {
+    "/auth/local": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** GitHub OAuth 回调 */
-        get: {
+        get?: never;
+        put?: never;
+        /** 本地账号登录 */
+        post: {
             parameters: {
-                query: {
-                    code: string;
-                    state?: string;
-                };
+                query?: never;
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": {
+                        login: string;
+                        /** Format: password */
+                        password: string;
+                    };
+                };
+            };
             responses: {
-                /** @description 成功后重定向到前端，并下发会话 Cookie */
-                302: {
+                /** @description 已登录并下发会话 Cookie */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
                 };
                 401: components["responses"]["Unauthorized"];
+                /** @description 请稍后重试 */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
             };
         };
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -146,14 +211,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/teams": {
+    "/users": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** 当前用户所在工作区列表 */
+        /** 实例管理员查看本地用户 */
         get: {
             parameters: {
                 query?: never;
@@ -163,19 +228,19 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description 工作区列表 */
+                /** @description 用户列表 */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Team"][];
+                        "application/json": components["schemas"]["LocalAccount"][];
                     };
                 };
             };
         };
         put?: never;
-        /** 新建工作区（创建者成为 owner） */
+        /** 创建用户或按 ID 启用未设置密码的旧用户 */
         post: {
             parameters: {
                 query?: never;
@@ -185,144 +250,31 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["TeamCreate"];
+                    "application/json": {
+                        id?: string;
+                        login: string;
+                        /** Format: password */
+                        password: string;
+                    };
                 };
             };
             responses: {
-                /** @description 创建成功 */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Team"];
-                    };
-                };
-                422: components["responses"]["Unprocessable"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/teams/{team_id}/members": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 工作区成员列表 */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    team_id: components["parameters"]["TeamId"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description 成员列表 */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Membership"][];
-                    };
-                };
-            };
-        };
-        put?: never;
-        /** 邀请成员（owner 权限） */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    team_id: components["parameters"]["TeamId"];
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["MembershipInvite"];
-                };
-            };
-            responses: {
-                /** @description 邀请已发送 */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                403: components["responses"]["Forbidden"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/teams/{team_id}/members/{user_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** 移除成员 */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    team_id: components["parameters"]["TeamId"];
-                    user_id: components["parameters"]["UserId"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description 已移除 */
+                /** @description 用户已启用 */
                 204: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
                 };
-            };
-        };
-        options?: never;
-        head?: never;
-        /** 修改成员角色 */
-        patch: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    team_id: components["parameters"]["TeamId"];
-                    user_id: components["parameters"]["UserId"];
+                /** @description 仅实例管理员可操作 */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["RoleUpdate"];
-                };
-            };
-            responses: {
-                /** @description 角色已更新 */
-                200: {
+                /** @description 账号冲突 */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -330,6 +282,10 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/ledgers": {
@@ -477,7 +433,6 @@ export interface paths {
             requestBody: {
                 content: {
                     "multipart/form-data": {
-                        team_id: string;
                         /** @description 新账本名称 */
                         name: string;
                         /** @default CNY */
@@ -607,7 +562,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** 邀请成员（owner） */
+        /** 添加成员或调整角色（仅所有者） */
         post: {
             parameters: {
                 query?: never;
@@ -623,8 +578,8 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description 邀请已发送 */
-                201: {
+                /** @description 成员权限已更新 */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -633,6 +588,43 @@ export interface paths {
             };
         };
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ledgers/{ledger_id}/members/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** 移除账本成员（仅所有者） */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ledger_id: components["parameters"]["LedgerId"];
+                    user_id: components["parameters"]["UserId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 已移除 */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -1065,6 +1057,8 @@ export interface paths {
                     month?: string;
                     /** @description 账户精确匹配 */
                     account?: string;
+                    /** @description 账户根类型前缀匹配 */
+                    account_type?: "Assets" | "Liabilities" | "Income" | "Expenses" | "Equity";
                     /** @description 收款方 / 描述模糊搜索 */
                     q?: string;
                     tag?: string;
@@ -2469,28 +2463,22 @@ export interface components {
         };
         User: {
             id: string;
-            github_login: string;
+            login: string;
             display_name: string;
             email?: string | null;
             /** Format: date-time */
             created_at?: string;
+            is_admin?: boolean;
         };
-        Team: {
+        LocalAccount: {
             id: string;
-            name: string;
-            role: components["schemas"]["Role"];
-            member_count?: number;
-            ledger_count?: number;
-            /** Format: date-time */
-            created_at?: string;
-        };
-        TeamCreate: {
-            /** @example 家庭 */
-            name: string;
+            login: string;
+            active: boolean;
+            is_admin: boolean;
         };
         Membership: {
             user_id: string;
-            github_login: string;
+            login: string;
             display_name?: string;
             role: components["schemas"]["Role"];
             /**
@@ -2500,17 +2488,14 @@ export interface components {
             status: "active" | "pending";
         };
         MembershipInvite: {
-            github_login_or_email: string;
-            role: components["schemas"]["Role"];
-        };
-        RoleUpdate: {
-            role: components["schemas"]["Role"];
+            login: string;
+            /** @enum {string} */
+            role: "editor" | "viewer";
         };
         /** @enum {string} */
         Role: "owner" | "editor" | "viewer";
         Ledger: {
             id: string;
-            team_id?: string;
             name: string;
             data_path?: string;
             /** @example CNY */
@@ -2528,7 +2513,6 @@ export interface components {
             created_at?: string;
         };
         LedgerCreate: {
-            team_id: string;
             name: string;
             /** @default CNY */
             operating_currency: string;
@@ -2755,7 +2739,7 @@ export interface components {
             id: number;
             ledger_id?: string | null;
             user_id?: string;
-            /** @description GitHub 登录名或 API Key 名称 */
+            /** @description 账号名或 API Key 名称 */
             actor?: string;
             action: string;
             object?: string;
@@ -2833,7 +2817,6 @@ export interface components {
     };
     parameters: {
         LedgerId: string;
-        TeamId: string;
         UserId: string;
         /** @description 账户全名（URL 编码），如 Assets%3ACash */
         AccountParam: string;

@@ -27,16 +27,12 @@ func TestMcpHTTPHandshake(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	user, err := store.UpsertGitHubUser(ctx, "1", "alice", "", "Alice")
-	if err != nil {
-		t.Fatal(err)
-	}
-	team, err := store.CreateTeamWithOwner(ctx, uuid.NewString(), "家庭", user.ID)
+	user, err := store.UpsertUser(ctx, "1", "alice", "", "Alice")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := store.CreateLedgerWithOwner(ctx, db.NewLedgerParams{
-		ID: uuid.NewString(), TeamID: team.ID, Name: "家庭账本",
+		ID: uuid.NewString(), Name: "家庭账本",
 		DataPath: filepath.Join(t.TempDir(), "ledger"), OperatingCurrency: "CNY",
 	}, user.ID); err != nil {
 		t.Fatal(err)
@@ -78,7 +74,7 @@ func TestMcpHTTPHandshake(t *testing.T) {
 	if resp.Error != nil {
 		t.Fatalf("initialize error: %s", *resp.Error)
 	}
-	if resp.Result.ServerInfo.Name != "beancount-gs" {
+	if resp.Result.ServerInfo.Name != "beanly" {
 		t.Fatalf("unexpected server info: %+v", resp.Result.ServerInfo)
 	}
 

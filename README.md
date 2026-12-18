@@ -1,7 +1,12 @@
-# beancount-gs V2
+# Beanly 豆记 V2
 
-多人协作的 beancount 记账服务（SaaS 模式）：React + shadcn/ui 前端、Go 后端、
-SQLite 元数据、GitHub OAuth2 登录、AI 记账助手与 MCP 接入。
+<img src="apps/web/public/beanly.svg" width="64" alt="Beanly 豆记">
+
+豆记是一款基于 Beancount 的协作记账工具，支持 AI 对话记账和 MCP 接入。账本以纯文本保存，用户与账本成员权限信息存储在 SQLite 中。
+
+[品牌与界面样张](docs/brand.html) · [SVG 标志](apps/web/public/beanly.svg)
+
+开发入口见 [AGENTS.md](AGENTS.md)，包含按任务定位代码和局部验证的命令。默认 ripgrep 搜索范围见 [.rgignore](.rgignore)。
 
 ## 仓库结构
 
@@ -20,16 +25,20 @@ legacy/       # v1 后端与旧前端（仅历史参考）
 
 ## 快速开始
 
-**后端**（需要 GitHub OAuth App 与 bean-query 2.3.x）
+**后端**（需要 Beancount 2.3.x 的 `bean-query`、`bean-check`）
 
 ```shell
 cd apps/api
 go run ./cmd/server
 ```
 
-首次启动会自动生成 `config.yaml`，编辑其中的
-`github_client_id` / `github_client_secret`（回调地址为 `public_url + /api/v2/auth/github/callback`）
-与 AI 配置（可选）后重启即可。也可参考 [config.example.yaml](apps/api/config.example.yaml)。
+首次打开网页时，设置管理员账号、密码并确认密码，粘贴后端启动日志中的一次性 `setup_code`。点击「保存并登录」后，即可创建账本或导入 ZIP 备份。初始化前重启会生成新码。请限制日志访问，远程部署使用 HTTPS，设置 `public_url`。AI 配置见 [配置示例](apps/api/config.example.yaml)。
+
+**升级前请备份数据库及账本目录。** 启动时自动迁移，保留旧账本路径、成员角色和已有管理员密码。没有本地管理员的旧实例，需用初始化码和原账号名启用管理员。新账本存放在 `data_root/ledgers/<id>/`。回退旧版本需恢复升级前的数据库。
+
+- 在账本列表的「用户管理」中，管理员可创建本地用户或为旧账号首次设置密码。管理员不会自动获得其他用户的账本权限。
+- 每个用户可以创建多个账本。创建者为所有者，在「账本设置 → 成员」中可以添加已启用的账号，设置只读或编辑权限，也可以移除成员。
+- 登录后，只有一个账本时直接打开。有多个账本时优先打开当前浏览器中该用户上次访问的账本，找不到则显示列表。点击顶部品牌或「切换账本」返回列表。
 
 配置文件支持的全部字段：
 
@@ -39,12 +48,8 @@ db_path: data/beancount-gs.db  # SQLite 路径
 data_root: data                # 账本文件根目录
 template_dir: ../../template   # 账本模板目录
 public_url: http://localhost:10000
-frontend_url: http://localhost:5173  # 登录成功后的跳转；开发模式填前端地址，生产同域留空
 session_cookie: bgs_session
-oauth_state_cookie: bgs_oauth_state
-http_proxy: ""                 # 出站代理（可选）：访问 GitHub / AI 服务超时时使用，如 http://127.0.0.1:7890
-github_client_id: ""           # GitHub OAuth
-github_client_secret: ""
+http_proxy: ""                 # 出站代理（可选）：访问 AI 服务超时时使用，如 http://127.0.0.1:7890
 ai_provider: ""                # openai | compatible | ollama | deepseek（可选）
 ai_api_key: ""
 ai_model: ""
@@ -75,7 +80,7 @@ pnpm dev        # http://localhost:5173，/api 代理到后端
 ```json
 {
   "mcpServers": {
-    "beancount-gs": {
+    "beanly": {
       "type": "http",
       "url": "http://localhost:10000/api/v2/mcp",
       "headers": { "Authorization": "Bearer <bgsk_...>" }

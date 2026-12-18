@@ -969,9 +969,9 @@ html&gt;body{padding:0}&lt;/style&gt;
 &lt;/style&gt;
 
 &lt;div class=&quot;wf-top&quot;&gt;
-  &lt;div class=&quot;wf-brand&quot;&gt;&lt;span class=&quot;wf-logo&quot;&gt;&lt;/span&gt;beancount-gs&lt;/div&gt;
+  &lt;div class=&quot;wf-brand&quot;&gt;&lt;span class=&quot;wf-logo&quot;&gt;&lt;/span&gt;Beanly 豆记&lt;/div&gt;
   &lt;nav class=&quot;wf-crumb&quot; id=&quot;wfCrumb&quot; aria-label=&quot;页面路径&quot; hidden&gt;&lt;/nav&gt;
-  &lt;div class=&quot;wf-user&quot;&gt;&lt;span class=&quot;wf-avatar&quot;&gt;&lt;/span&gt;&lt;span&gt;GitHub 用户&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;wf-user&quot;&gt;&lt;span class=&quot;wf-avatar&quot;&gt;&lt;/span&gt;&lt;span&gt;本地用户&lt;/span&gt;&lt;/div&gt;
 &lt;/div&gt;
 
 &lt;div class=&quot;wf-body&quot;&gt;
@@ -991,52 +991,26 @@ html&gt;body{padding:0}&lt;/style&gt;
     &lt;section class=&quot;wf-screen&quot; data-screen=&quot;login&quot;&gt;
       &lt;div class=&quot;wf-auth&quot;&gt;
         &lt;div class=&quot;wf-auth-card&quot;&gt;
-          &lt;div class=&quot;wf-logo-big&quot;&gt;beancount-gs&lt;/div&gt;
-          &lt;div class=&quot;wf-box&quot;&gt;&lt;b&gt;登录卡片&lt;/b&gt;&lt;span class=&quot;wf-note&quot;&gt;GitHub OAuth2 · 无本地密码 · httpOnly 会话 Cookie&lt;/span&gt;&lt;/div&gt;
-          &lt;button type=&quot;button&quot; class=&quot;wf-btn wf-btn-primary&quot; data-goto=&quot;workspaces&quot;&gt;使用 GitHub 登录&lt;/button&gt;
-          &lt;span class=&quot;wf-note&quot;&gt;首次登录自动创建个人工作区；邀请成员后即可多人协作同一账本&lt;/span&gt;
+          &lt;div class=&quot;wf-logo-big&quot;&gt;Beanly 豆记&lt;/div&gt;
+          &lt;div class=&quot;wf-box&quot;&gt;&lt;b&gt;登录卡片&lt;/b&gt;&lt;span class=&quot;wf-note&quot;&gt;本地账号密码 · httpOnly 会话 Cookie&lt;/span&gt;&lt;/div&gt;
+          &lt;button type=&quot;button&quot; class=&quot;wf-btn wf-btn-primary&quot; data-goto=&quot;ledgers&quot;&gt;登录&lt;/button&gt;
+          &lt;span class=&quot;wf-note&quot;&gt;首次登录创建或导入账本；邀请成员后即可多人协作同一账本&lt;/span&gt;
         &lt;/div&gt;
-        &lt;div class=&quot;wf-flow&quot;&gt;&lt;span&gt;登录（当前）&lt;/span&gt;&lt;i&gt;→&lt;/i&gt;&lt;span&gt;工作区&lt;/span&gt;&lt;i&gt;→&lt;/i&gt;&lt;span&gt;账本&lt;/span&gt;&lt;i&gt;→&lt;/i&gt;&lt;span&gt;功能页&lt;/span&gt;&lt;/div&gt;
+        &lt;div class=&quot;wf-flow&quot;&gt;&lt;span&gt;登录（当前）&lt;/span&gt;&lt;i&gt;→&lt;/i&gt;&lt;span&gt;账本&lt;/span&gt;&lt;i&gt;→&lt;/i&gt;&lt;span&gt;功能页&lt;/span&gt;&lt;/div&gt;
       &lt;/div&gt;
     &lt;/section&gt;
 
-    &lt;section class=&quot;wf-screen&quot; data-screen=&quot;workspaces&quot;&gt;
-      &lt;div class=&quot;wf-page-head&quot;&gt;
-        &lt;div&gt;&lt;h2&gt;工作区&lt;/h2&gt;&lt;span class=&quot;wf-note&quot;&gt;团队是权限边界：账本归属工作区，成员按角色协作&lt;/span&gt;&lt;/div&gt;
-        &lt;button type=&quot;button&quot; class=&quot;wf-btn&quot; data-goto=&quot;workspace-create&quot;&gt;+ 新建工作区&lt;/button&gt;
-      &lt;/div&gt;
-      &lt;div class=&quot;wf-flow&quot;&gt;&lt;span&gt;登录&lt;/span&gt;&lt;i&gt;→&lt;/i&gt;&lt;b&gt;工作区（当前）&lt;/b&gt;&lt;i&gt;→&lt;/i&gt;&lt;span&gt;账本&lt;/span&gt;&lt;i&gt;→&lt;/i&gt;&lt;span&gt;功能页&lt;/span&gt;&lt;/div&gt;
-      &lt;div class=&quot;wf-grid&quot;&gt;
-        &lt;div class=&quot;wf-card wf-click&quot; data-goto=&quot;ledgers&quot;&gt;
-          &lt;b&gt;家庭&lt;/b&gt;
-          &lt;span class=&quot;wf-note&quot;&gt;成员 3 · 账本 2&lt;/span&gt;
-          &lt;span class=&quot;wf-tag&quot;&gt;owner&lt;/span&gt;
-          &lt;button type=&quot;button&quot; class=&quot;wf-btn wf-btn-sm&quot;&gt;进入&lt;/button&gt;
-        &lt;/div&gt;
-        &lt;div class=&quot;wf-card wf-click&quot; data-goto=&quot;ledgers&quot;&gt;
-          &lt;b&gt;创业项目&lt;/b&gt;
-          &lt;span class=&quot;wf-note&quot;&gt;成员 2 · 账本 1&lt;/span&gt;
-          &lt;span class=&quot;wf-tag&quot;&gt;editor&lt;/span&gt;
-          &lt;button type=&quot;button&quot; class=&quot;wf-btn wf-btn-sm&quot;&gt;进入&lt;/button&gt;
-        &lt;/div&gt;
-        &lt;div class=&quot;wf-card wf-click&quot; data-goto=&quot;ledgers&quot;&gt;
-          &lt;b&gt;家庭（只读）&lt;/b&gt;
-          &lt;span class=&quot;wf-note&quot;&gt;成员 1 · 账本 1&lt;/span&gt;
-          &lt;span class=&quot;wf-tag&quot;&gt;viewer&lt;/span&gt;
-          &lt;button type=&quot;button&quot; class=&quot;wf-btn wf-btn-sm&quot;&gt;进入&lt;/button&gt;
-        &lt;/div&gt;
-      &lt;/div&gt;
-    &lt;/section&gt;
+
 
     &lt;section class=&quot;wf-screen&quot; data-screen=&quot;ledgers&quot;&gt;
       &lt;div class=&quot;wf-page-head&quot;&gt;
-        &lt;div&gt;&lt;h2&gt;工作区「家庭」&lt;/h2&gt;&lt;span class=&quot;wf-note&quot;&gt;账本列表 · 记账本位币 CNY&lt;/span&gt;&lt;/div&gt;
+        &lt;div&gt;&lt;h2&gt;我的账本&lt;/h2&gt;&lt;span class=&quot;wf-note&quot;&gt;账本列表 · 记账本位币 CNY&lt;/span&gt;&lt;/div&gt;
         &lt;div class=&quot;wf-toolbar&quot;&gt;
           &lt;button type=&quot;button&quot; class=&quot;wf-btn&quot; data-goto=&quot;import-v1&quot;&gt;导入 v1 账本&lt;/button&gt;
           &lt;button type=&quot;button&quot; class=&quot;wf-btn wf-btn-primary&quot; data-goto=&quot;ledger-create&quot;&gt;+ 新建账本&lt;/button&gt;
         &lt;/div&gt;
       &lt;/div&gt;
-      &lt;div class=&quot;wf-flow&quot;&gt;&lt;span&gt;登录&lt;/span&gt;&lt;i&gt;→&lt;/i&gt;&lt;span&gt;工作区&lt;/span&gt;&lt;i&gt;→&lt;/i&gt;&lt;b&gt;账本（当前）&lt;/b&gt;&lt;i&gt;→&lt;/i&gt;&lt;span&gt;功能页&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;wf-flow&quot;&gt;&lt;span&gt;登录&lt;/span&gt;&lt;i&gt;→&lt;/i&gt;&lt;b&gt;账本（当前）&lt;/b&gt;&lt;i&gt;→&lt;/i&gt;&lt;span&gt;功能页&lt;/span&gt;&lt;/div&gt;
       &lt;div class=&quot;wf-grid&quot;&gt;
         &lt;div class=&quot;wf-card wf-click&quot; data-goto=&quot;dashboard&quot;&gt;
           &lt;b&gt;家庭账本&lt;/b&gt;
@@ -1297,7 +1271,7 @@ html&gt;body{padding:0}&lt;/style&gt;
             &lt;tr&gt;&lt;td&gt;bob（viewer）&lt;/td&gt;&lt;td&gt;viewer&lt;/td&gt;&lt;td&gt;待接受&lt;/td&gt;&lt;td&gt;&lt;button type=&quot;button&quot; class=&quot;wf-btn wf-btn-sm&quot;&gt;移除&lt;/button&gt;&lt;/td&gt;&lt;/tr&gt;
           &lt;/tbody&gt;
         &lt;/table&gt;
-        &lt;div class=&quot;wf-toolbar&quot;&gt;&lt;button type=&quot;button&quot; class=&quot;wf-btn wf-btn-sm&quot; data-goto=&quot;member-invite&quot;&gt;+ 邀请成员（GitHub 用户名 / 邮箱）&lt;/button&gt;&lt;/div&gt;
+        &lt;div class=&quot;wf-toolbar&quot;&gt;&lt;button type=&quot;button&quot; class=&quot;wf-btn wf-btn-sm&quot; data-goto=&quot;member-invite&quot;&gt;+ 邀请成员（本地用户名 / 邮箱）&lt;/button&gt;&lt;/div&gt;
       &lt;/div&gt;
       &lt;div class=&quot;wf-card&quot;&gt;
         &lt;h3&gt;备份&lt;/h3&gt;
@@ -1315,21 +1289,7 @@ html&gt;body{padding:0}&lt;/style&gt;
       &lt;/div&gt;
     &lt;/section&gt;
 
-    &lt;section class=&quot;wf-screen&quot; data-screen=&quot;workspace-create&quot;&gt;
-      &lt;div class=&quot;wf-auth&quot;&gt;
-        &lt;div class=&quot;wf-auth-card&quot;&gt;
-          &lt;h2&gt;新建工作区&lt;/h2&gt;
-          &lt;span class=&quot;wf-note&quot;&gt;工作区是权限边界：账本归属工作区，成员按角色协作&lt;/span&gt;
-          &lt;div class=&quot;wf-box&quot;&gt;&lt;b&gt;工作区名称&lt;/b&gt;&lt;span class=&quot;wf-note&quot;&gt;文本输入框，如「家庭」&lt;/span&gt;&lt;/div&gt;
-          &lt;div class=&quot;wf-box&quot;&gt;&lt;b&gt;创建者角色&lt;/b&gt;&lt;span class=&quot;wf-note&quot;&gt;自动成为 owner，可邀请成员并分配角色&lt;/span&gt;&lt;/div&gt;
-          &lt;div class=&quot;wf-toolbar&quot;&gt;
-            &lt;button type=&quot;button&quot; class=&quot;wf-btn&quot; data-goto=&quot;workspaces&quot;&gt;取消&lt;/button&gt;
-            &lt;button type=&quot;button&quot; class=&quot;wf-btn wf-btn-primary&quot; data-goto=&quot;ledgers&quot;&gt;创建&lt;/button&gt;
-          &lt;/div&gt;
-        &lt;/div&gt;
-        &lt;div class=&quot;wf-flow&quot;&gt;&lt;span&gt;登录&lt;/span&gt;&lt;i&gt;→&lt;/i&gt;&lt;span&gt;工作区&lt;/span&gt;&lt;i&gt;→&lt;/i&gt;&lt;b&gt;新建工作区（当前）&lt;/b&gt;&lt;i&gt;→&lt;/i&gt;&lt;span&gt;账本&lt;/span&gt;&lt;/div&gt;
-      &lt;/div&gt;
-    &lt;/section&gt;
+
 
     &lt;section class=&quot;wf-screen&quot; data-screen=&quot;ledger-create&quot;&gt;
       &lt;div class=&quot;wf-auth&quot;&gt;
@@ -1463,7 +1423,7 @@ html&gt;body{padding:0}&lt;/style&gt;
         &lt;div class=&quot;wf-card&quot;&gt;&lt;b&gt;房租缴纳&lt;/b&gt;&lt;span class=&quot;wf-note&quot;&gt;Expenses:Home → Assets:Bank&lt;/span&gt;&lt;button type=&quot;button&quot; class=&quot;wf-btn wf-btn-sm&quot;&gt;使用&lt;/button&gt;&lt;/div&gt;
         &lt;div class=&quot;wf-card&quot;&gt;&lt;b&gt;外卖&lt;/b&gt;&lt;span class=&quot;wf-note&quot;&gt;Expenses:Food → Assets:Cash&lt;/span&gt;&lt;button type=&quot;button&quot; class=&quot;wf-btn wf-btn-sm&quot;&gt;使用&lt;/button&gt;&lt;/div&gt;
       &lt;/div&gt;
-      &lt;span class=&quot;wf-note&quot;&gt;模板保存在账本元数据中，仅本人可见（可扩展为团队共享）&lt;/span&gt;
+      &lt;span class=&quot;wf-note&quot;&gt;模板保存在账本元数据中，仅本人可见（可扩展为成员共享）&lt;/span&gt;
     &lt;/section&gt;
 
     &lt;section class=&quot;wf-screen&quot; data-screen=&quot;account-types&quot;&gt;
@@ -1495,7 +1455,7 @@ html&gt;body{padding:0}&lt;/style&gt;
         &lt;button type=&quot;button&quot; class=&quot;wf-btn&quot; data-goto=&quot;settings&quot;&gt;返回设置&lt;/button&gt;
       &lt;/div&gt;
       &lt;div class=&quot;wf-grid wf-grid-2&quot;&gt;
-        &lt;div class=&quot;wf-box&quot;&gt;&lt;b&gt;GitHub 用户名 / 邮箱&lt;/b&gt;&lt;span class=&quot;wf-note&quot;&gt;文本输入，多个用逗号分隔&lt;/span&gt;&lt;/div&gt;
+        &lt;div class=&quot;wf-box&quot;&gt;&lt;b&gt;本地用户名 / 邮箱&lt;/b&gt;&lt;span class=&quot;wf-note&quot;&gt;文本输入，多个用逗号分隔&lt;/span&gt;&lt;/div&gt;
         &lt;div class=&quot;wf-box&quot;&gt;&lt;b&gt;角色&lt;/b&gt;&lt;span class=&quot;wf-note&quot;&gt;editor（默认）/ owner / viewer&lt;/span&gt;&lt;/div&gt;
       &lt;/div&gt;
       &lt;div class=&quot;wf-box&quot;&gt;&lt;b&gt;邀请链接（可选）&lt;/b&gt;&lt;span class=&quot;wf-note&quot;&gt;生成一次性邀请链接，7 天内有效&lt;/span&gt;&lt;/div&gt;
@@ -1512,7 +1472,7 @@ html&gt;body{padding:0}&lt;/style&gt;
         &lt;button type=&quot;button&quot; class=&quot;wf-btn&quot; data-goto=&quot;settings&quot;&gt;取消&lt;/button&gt;
         &lt;button type=&quot;button&quot; class=&quot;wf-btn wf-btn-primary&quot; data-goto=&quot;settings&quot;&gt;发送邀请&lt;/button&gt;
       &lt;/div&gt;
-      &lt;span class=&quot;wf-note&quot;&gt;被邀请人需先通过 GitHub 登录；接受后按角色开放权限&lt;/span&gt;
+      &lt;span class=&quot;wf-note&quot;&gt;被邀请人需先登录；接受后按角色开放权限&lt;/span&gt;
     &lt;/section&gt;
 
     &lt;section class=&quot;wf-screen&quot; data-screen=&quot;audit&quot;&gt;
@@ -1547,27 +1507,25 @@ html&gt;body{padding:0}&lt;/style&gt;
   var screens = Array.prototype.slice.call(root.querySelectorAll(&#x27;.wf-screen&#x27;));
   var navBtns = Array.prototype.slice.call(root.querySelectorAll(&#x27;[data-nav]&#x27;));
   var crumbDefs = {
-    workspaces: [{ label: &#x27;工作区&#x27; }],
-    ledgers: [{ label: &#x27;工作区&#x27;, goto: &#x27;workspaces&#x27; }, { label: &#x27;账本&#x27; }],
-    dashboard: [{ label: &#x27;工作区&#x27;, goto: &#x27;workspaces&#x27; }, { label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;仪表盘&#x27; }],
-    transactions: [{ label: &#x27;工作区&#x27;, goto: &#x27;workspaces&#x27; }, { label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;交易&#x27; }],
-    &#x27;txn-edit&#x27;: [{ label: &#x27;工作区&#x27;, goto: &#x27;workspaces&#x27; }, { label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;交易&#x27;, goto: &#x27;transactions&#x27; }, { label: &#x27;记一笔&#x27; }],
-    accounts: [{ label: &#x27;工作区&#x27;, goto: &#x27;workspaces&#x27; }, { label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;账户&#x27; }],
-    stats: [{ label: &#x27;工作区&#x27;, goto: &#x27;workspaces&#x27; }, { label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;统计&#x27; }],
-    import: [{ label: &#x27;工作区&#x27;, goto: &#x27;workspaces&#x27; }, { label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;导入&#x27; }],
-    events: [{ label: &#x27;工作区&#x27;, goto: &#x27;workspaces&#x27; }, { label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;事件&#x27; }],
-    source: [{ label: &#x27;工作区&#x27;, goto: &#x27;workspaces&#x27; }, { label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;源文件&#x27; }],
-    settings: [{ label: &#x27;工作区&#x27;, goto: &#x27;workspaces&#x27; }, { label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;设置&#x27; }],
-    &#x27;workspace-create&#x27;: [{ label: &#x27;工作区&#x27;, goto: &#x27;workspaces&#x27; }, { label: &#x27;新建工作区&#x27; }],
-    &#x27;ledger-create&#x27;: [{ label: &#x27;工作区&#x27;, goto: &#x27;workspaces&#x27; }, { label: &#x27;账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;新建账本&#x27; }],
-    &#x27;import-v1&#x27;: [{ label: &#x27;工作区&#x27;, goto: &#x27;workspaces&#x27; }, { label: &#x27;账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;导入 v1 账本&#x27; }],
-    &#x27;txn-detail&#x27;: [{ label: &#x27;工作区&#x27;, goto: &#x27;workspaces&#x27; }, { label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;交易&#x27;, goto: &#x27;transactions&#x27; }, { label: &#x27;详情&#x27; }],
-    &#x27;account-detail&#x27;: [{ label: &#x27;工作区&#x27;, goto: &#x27;workspaces&#x27; }, { label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;账户&#x27;, goto: &#x27;accounts&#x27; }, { label: &#x27;账户详情&#x27; }],
-    currencies: [{ label: &#x27;工作区&#x27;, goto: &#x27;workspaces&#x27; }, { label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;账户&#x27;, goto: &#x27;accounts&#x27; }, { label: &#x27;币种与汇率&#x27; }],
-    templates: [{ label: &#x27;工作区&#x27;, goto: &#x27;workspaces&#x27; }, { label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;交易&#x27;, goto: &#x27;transactions&#x27; }, { label: &#x27;交易模板&#x27; }],
-    &#x27;account-types&#x27;: [{ label: &#x27;工作区&#x27;, goto: &#x27;workspaces&#x27; }, { label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;账户&#x27;, goto: &#x27;accounts&#x27; }, { label: &#x27;账户类型&#x27; }],
-    &#x27;member-invite&#x27;: [{ label: &#x27;工作区&#x27;, goto: &#x27;workspaces&#x27; }, { label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;设置&#x27;, goto: &#x27;settings&#x27; }, { label: &#x27;邀请成员&#x27; }],
-    audit: [{ label: &#x27;工作区&#x27;, goto: &#x27;workspaces&#x27; }, { label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;设置&#x27;, goto: &#x27;settings&#x27; }, { label: &#x27;审计日志&#x27; }]
+    ledgers: [{ label: &#x27;账本&#x27; }],
+    dashboard: [{ label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;仪表盘&#x27; }],
+    transactions: [{ label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;交易&#x27; }],
+    &#x27;txn-edit&#x27;: [{ label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;交易&#x27;, goto: &#x27;transactions&#x27; }, { label: &#x27;记一笔&#x27; }],
+    accounts: [{ label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;账户&#x27; }],
+    stats: [{ label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;统计&#x27; }],
+    import: [{ label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;导入&#x27; }],
+    events: [{ label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;事件&#x27; }],
+    source: [{ label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;源文件&#x27; }],
+    settings: [{ label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;设置&#x27; }],
+    &#x27;ledger-create&#x27;: [{ label: &#x27;账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;新建账本&#x27; }],
+    &#x27;import-v1&#x27;: [{ label: &#x27;账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;导入 v1 账本&#x27; }],
+    &#x27;txn-detail&#x27;: [{ label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;交易&#x27;, goto: &#x27;transactions&#x27; }, { label: &#x27;详情&#x27; }],
+    &#x27;account-detail&#x27;: [{ label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;账户&#x27;, goto: &#x27;accounts&#x27; }, { label: &#x27;账户详情&#x27; }],
+    currencies: [{ label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;账户&#x27;, goto: &#x27;accounts&#x27; }, { label: &#x27;币种与汇率&#x27; }],
+    templates: [{ label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;交易&#x27;, goto: &#x27;transactions&#x27; }, { label: &#x27;交易模板&#x27; }],
+    &#x27;account-types&#x27;: [{ label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;账户&#x27;, goto: &#x27;accounts&#x27; }, { label: &#x27;账户类型&#x27; }],
+    &#x27;member-invite&#x27;: [{ label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;设置&#x27;, goto: &#x27;settings&#x27; }, { label: &#x27;邀请成员&#x27; }],
+    audit: [{ label: &#x27;家庭账本&#x27;, goto: &#x27;ledgers&#x27; }, { label: &#x27;设置&#x27;, goto: &#x27;settings&#x27; }, { label: &#x27;审计日志&#x27; }]
   };
   var appScreens = [&#x27;dashboard&#x27;, &#x27;transactions&#x27;, &#x27;txn-edit&#x27;, &#x27;txn-detail&#x27;, &#x27;accounts&#x27;, &#x27;account-detail&#x27;, &#x27;currencies&#x27;, &#x27;account-types&#x27;, &#x27;stats&#x27;, &#x27;import&#x27;, &#x27;events&#x27;, &#x27;source&#x27;, &#x27;settings&#x27;, &#x27;member-invite&#x27;, &#x27;audit&#x27;, &#x27;templates&#x27;];
 

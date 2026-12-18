@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"database/sql"
 	"errors"
 	"io"
 	"log/slog"
@@ -70,13 +69,8 @@ func (h *TransactionHandlers) Get(c *gin.Context) {
 }
 
 func (h *TransactionHandlers) Create(c *gin.Context) {
-	l, ok := requireLedger(c, h.Store, "editor")
+	l, revision, ok := requireLedgerWrite(c, h.Store)
 	if !ok {
-		return
-	}
-	revision, err := parseRevisionHeader(c)
-	if err != nil {
-		Error(c, http.StatusUnprocessableEntity, "VALIDATION", "缺少或非法的 If-Revision-Match 头", nil)
 		return
 	}
 	var form gen.TransactionCreate
@@ -86,7 +80,7 @@ func (h *TransactionHandlers) Create(c *gin.Context) {
 	}
 	user := CurrentUser(c)
 	created, err := h.Service.Create(c.Request.Context(), *l,
-		fromGenTransactionCreate(form), revision, ledger.Actor{UserID: user.ID, Login: user.GitHubLogin})
+		fromGenTransactionCreate(form), revision, ledger.Actor{UserID: user.ID, Login: user.Login})
 	if err != nil {
 		h.writeCreateError(c, *l, err)
 		return
@@ -95,13 +89,8 @@ func (h *TransactionHandlers) Create(c *gin.Context) {
 }
 
 func (h *TransactionHandlers) Update(c *gin.Context) {
-	l, ok := requireLedger(c, h.Store, "editor")
+	l, revision, ok := requireLedgerWrite(c, h.Store)
 	if !ok {
-		return
-	}
-	revision, err := parseRevisionHeader(c)
-	if err != nil {
-		Error(c, http.StatusUnprocessableEntity, "VALIDATION", "缺少或非法的 If-Revision-Match 头", nil)
 		return
 	}
 	var form gen.TransactionCreate
@@ -111,7 +100,7 @@ func (h *TransactionHandlers) Update(c *gin.Context) {
 	}
 	user := CurrentUser(c)
 	updated, err := h.Service.Update(c.Request.Context(), *l, c.Param("transaction_id"),
-		fromGenTransactionCreate(form), revision, ledger.Actor{UserID: user.ID, Login: user.GitHubLogin})
+		fromGenTransactionCreate(form), revision, ledger.Actor{UserID: user.ID, Login: user.Login})
 	if err != nil {
 		h.writeCreateError(c, *l, err)
 		return
@@ -120,18 +109,13 @@ func (h *TransactionHandlers) Update(c *gin.Context) {
 }
 
 func (h *TransactionHandlers) Delete(c *gin.Context) {
-	l, ok := requireLedger(c, h.Store, "editor")
+	l, revision, ok := requireLedgerWrite(c, h.Store)
 	if !ok {
 		return
 	}
-	revision, err := parseRevisionHeader(c)
-	if err != nil {
-		Error(c, http.StatusUnprocessableEntity, "VALIDATION", "缺少或非法的 If-Revision-Match 头", nil)
-		return
-	}
 	user := CurrentUser(c)
-	err = h.Service.Delete(c.Request.Context(), *l, c.Param("transaction_id"), revision,
-		ledger.Actor{UserID: user.ID, Login: user.GitHubLogin})
+	err := h.Service.Delete(c.Request.Context(), *l, c.Param("transaction_id"), revision,
+		ledger.Actor{UserID: user.ID, Login: user.Login})
 	if err != nil {
 		h.writeCreateError(c, *l, err)
 		return
@@ -158,13 +142,8 @@ func (h *TransactionHandlers) RawText(c *gin.Context) {
 }
 
 func (h *TransactionHandlers) UpdateRawText(c *gin.Context) {
-	l, ok := requireLedger(c, h.Store, "editor")
+	l, revision, ok := requireLedgerWrite(c, h.Store)
 	if !ok {
-		return
-	}
-	revision, err := parseRevisionHeader(c)
-	if err != nil {
-		Error(c, http.StatusUnprocessableEntity, "VALIDATION", "缺少或非法的 If-Revision-Match 头", nil)
 		return
 	}
 	body, err := io.ReadAll(io.LimitReader(c.Request.Body, 1<<20))
@@ -179,7 +158,7 @@ func (h *TransactionHandlers) UpdateRawText(c *gin.Context) {
 	}
 	user := CurrentUser(c)
 	err = h.Service.UpdateRawText(c.Request.Context(), *l, c.Param("transaction_id"), raw, revision,
-		ledger.Actor{UserID: user.ID, Login: user.GitHubLogin})
+		ledger.Actor{UserID: user.ID, Login: user.Login})
 	if err != nil {
 		h.writeCreateError(c, *l, err)
 		return
@@ -218,35 +197,4 @@ func parseListPaging(c *gin.Context) (limit, offset int) {
 		limit = 10000
 	}
 	return limit, offset
-}
-
-func requireLedger(c *gin.Context, store *db.Store, minRole string) (*db.Ledger, bool) {
-	user := CurrentUser(c)
-	if user == nil {
-		Error(c, http.StatusUnauthorized, "UNAUTHORIZED", "未登录", nil)
-		return nil, false
-	}
-	l, err := store.GetLedgerForUser(c.Request.Context(), c.Param("ledger_id"), user.ID)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			Error(c, http.StatusNotFound, "NOT_FOUND", "账本不存在或无权访问", nil)
-			return nil, false
-		}
-		slog.Error("get ledger failed", "err", err)
-		Error(c, http.StatusInternalServerError, "INTERNAL", "查询账本失败", nil)
-		return nil, false
-	}
-	if minRole == "editor" && l.Role == "viewer" {
-		Error(c, http.StatusForbidden, "FORBIDDEN", "viewer 无写权限", nil)
-		return nil, false
-	}
-	return l, true
-}
-
-func parseRevisionHeader(c *gin.Context) (int64, error) {
-	raw := c.GetHeader("If-Revision-Match")
-	if raw == "" {
-		return 0, errors.New("missing revision header")
-	}
-	return strconv.ParseInt(raw, 10, 64)
 }

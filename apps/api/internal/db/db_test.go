@@ -18,34 +18,25 @@ func TestStoreLifecycle(t *testing.T) {
 	}
 	defer store.Close()
 
-	user, err := store.UpsertGitHubUser(ctx, "12345", "octocat", "octo@example.com", "Octo")
+	user, err := store.UpsertUser(ctx, "12345", "octocat", "octo@example.com", "Octo")
 	if err != nil {
 		t.Fatalf("upsert user: %v", err)
 	}
-	if user.ID == "" || user.GitHubLogin != "octocat" {
+	if user.ID == "" || user.Login != "octocat" {
 		t.Fatalf("unexpected user: %+v", user)
 	}
 	// 再次 upsert 应更新而非新建
-	updated, err := store.UpsertGitHubUser(ctx, "12345", "octocat2", "", "OctoCat")
+	updated, err := store.UpsertUser(ctx, "12345", "octocat2", "", "OctoCat")
 	if err != nil {
 		t.Fatalf("upsert user again: %v", err)
 	}
-	if updated.ID != user.ID || updated.GitHubLogin != "octocat2" {
+	if updated.ID != user.ID || updated.Login != "octocat2" {
 		t.Fatalf("upsert should update same user: %+v", updated)
 	}
 
-	team, err := store.CreateTeamWithOwner(ctx, uuid.NewString(), "家庭", user.ID)
-	if err != nil {
-		t.Fatalf("create team: %v", err)
-	}
-	teams, err := store.ListTeamsForUser(ctx, user.ID)
-	if err != nil || len(teams) != 1 || teams[0].ID != team.ID {
-		t.Fatalf("list teams: %v %+v", err, teams)
-	}
 
 	ledger, err := store.CreateLedgerWithOwner(ctx, NewLedgerParams{
 		ID:                uuid.NewString(),
-		TeamID:            team.ID,
 		Name:              "家庭账本",
 		DataPath:          filepath.Join(t.TempDir(), "ledger"),
 		OperatingCurrency: "CNY",

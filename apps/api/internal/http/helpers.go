@@ -20,17 +20,6 @@ func parseTime(s string) *time.Time {
 	return &t
 }
 
-func toGenTeam(t db.Team) gen.Team {
-	return gen.Team{
-		Id:          t.ID,
-		Name:        t.Name,
-		Role:        gen.Role(t.Role),
-		MemberCount: intPtr(t.MemberCount),
-		LedgerCount: intPtr(t.LedgerCount),
-		CreatedAt:   parseTime(t.CreatedAt),
-	}
-}
-
 func toGenLedger(l db.Ledger) gen.Ledger {
 	var start *types.Date
 	if l.StartDate != "" {
@@ -40,7 +29,6 @@ func toGenLedger(l db.Ledger) gen.Ledger {
 	}
 	return gen.Ledger{
 		Id:                l.ID,
-		TeamId:            strPtr(l.TeamID),
 		Name:              l.Name,
 		DataPath:          strPtr(l.DataPath),
 		OperatingCurrency: l.OperatingCurrency,

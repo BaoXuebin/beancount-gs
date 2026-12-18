@@ -5,4 +5,5 @@ bindata.go
 *.exe
 beancount-gs
 gin.log
-config.jsonapps/web/tsconfig.tsbuildinfo
+config.json
+*.tsbuildinfo

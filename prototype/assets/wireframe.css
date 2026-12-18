@@ -24,7 +24,7 @@ a { color: inherit; }
 a.wf-btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
 .wf-top { display: flex; align-items: center; gap: 12px; padding: 6px 0 14px; flex-wrap: wrap; border-bottom: 1px solid var(--wf-line); margin-bottom: 14px; }
 .wf-brand { display: flex; align-items: center; gap: 8px; font-weight: 500; text-decoration: none; }
-.wf-logo { width: 22px; height: 22px; border-radius: 6px; background: var(--wf-accent); display: inline-block; }
+.wf-logo { width: 22px; height: 22px; background: url("../../apps/web/public/beanly.svg") center/contain no-repeat; display: inline-block; }
 .wf-crumb { display: flex; align-items: center; gap: 4px; color: var(--wf-muted); font-size: 13px; flex-wrap: wrap; }
 .wf-crumb a { color: var(--wf-ink); text-decoration: none; padding: 2px 6px; border-radius: 6px; }
 .wf-crumb a:hover { background: var(--wf-box); }

@@ -31,13 +31,8 @@ func (h *CurrencyHandlers) List(c *gin.Context) {
 }
 
 func (h *CurrencyHandlers) Add(c *gin.Context) {
-	l, ok := requireLedger(c, h.Store, "editor")
+	l, revision, ok := requireLedgerWrite(c, h.Store)
 	if !ok {
-		return
-	}
-	revision, err := parseRevisionHeader(c)
-	if err != nil {
-		Error(c, http.StatusUnprocessableEntity, "VALIDATION", "缺少或非法的 If-Revision-Match 头", nil)
 		return
 	}
 	var form struct {
@@ -51,7 +46,7 @@ func (h *CurrencyHandlers) Add(c *gin.Context) {
 	}
 	user := CurrentUser(c)
 	if err := h.Service.AddCurrency(c.Request.Context(), *l, form.Currency, form.Name, form.Symbol,
-		revision, ledger.Actor{UserID: user.ID, Login: user.GitHubLogin}); err != nil {
+		revision, ledger.Actor{UserID: user.ID, Login: user.Login}); err != nil {
 		h.writeCurrencyError(c, *l, err)
 		return
 	}
@@ -59,18 +54,13 @@ func (h *CurrencyHandlers) Add(c *gin.Context) {
 }
 
 func (h *CurrencyHandlers) Sync(c *gin.Context) {
-	l, ok := requireLedger(c, h.Store, "editor")
+	l, revision, ok := requireLedgerWrite(c, h.Store)
 	if !ok {
-		return
-	}
-	revision, err := parseRevisionHeader(c)
-	if err != nil {
-		Error(c, http.StatusUnprocessableEntity, "VALIDATION", "缺少或非法的 If-Revision-Match 头", nil)
 		return
 	}
 	user := CurrentUser(c)
 	list, err := h.Service.SyncCurrencies(c.Request.Context(), *l, revision,
-		ledger.Actor{UserID: user.ID, Login: user.GitHubLogin})
+		ledger.Actor{UserID: user.ID, Login: user.Login})
 	if err != nil {
 		h.writeCurrencyError(c, *l, err)
 		return

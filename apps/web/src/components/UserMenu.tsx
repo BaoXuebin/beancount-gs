@@ -19,7 +19,7 @@ function initials(name: string): string {
 
 export function UserMenu({ align = 'start' }: { align?: 'start' | 'end' }) {
   const { user } = useAuth()
-  const name = user?.display_name || user?.github_login || '用户'
+  const name = user?.display_name || user?.login || '用户'
   const [open, setOpen] = useState(false)
   const closeTimer = useRef<number | undefined>(undefined)
 
@@ -81,7 +81,7 @@ export function UserMenu({ align = 'start' }: { align?: 'start' | 'end' }) {
           <div className="flex items-center gap-1.5 text-xs">
             <AtSign className="size-3.5 shrink-0 text-muted-foreground" />
             <span className="w-10 shrink-0 text-muted-foreground">账户名</span>
-            <span className="truncate">@{user?.github_login}</span>
+            <span className="truncate">@{user?.login}</span>
           </div>
           {user?.email && (
             <div className="flex items-center gap-1.5 text-xs">

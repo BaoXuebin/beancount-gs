@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Beanly 豆记">
+  <rect width="64" height="64" rx="17" fill="#075543"/>
+  <path fill="#AEF3AD" d="M15 33V19a9 9 0 0 1 9-9h12c9 0 14 8 10 15-3 5-9 6-16 4l9-10C28 21 21 25 15 33Z"/>
+  <path fill="#FFFEF1" d="M15 43c0-7 6-12 14-11 5 1 9 3 15 1l5-2c8 11 0 23-13 23H15Zm9 4c8 0 15-3 19-9-8 0-15 3-19 9Z" fill-rule="evenodd"/>
+</svg>

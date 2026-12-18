@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>API 文档与调试 · beancount-gs 原型</title>
+<title>API 文档与调试 · Beanly 豆记 原型</title>
 <link rel="stylesheet" href="../assets/wireframe.css">
 </head>
 <body>
 <div class="wf-wrap">
   <div class="wf-top">
-    <a class="wf-brand" href="../index.html"><span class="wf-logo"></span>beancount-gs 原型</a>
+    <a class="wf-brand" href="../index.html"><span class="wf-logo"></span>Beanly 豆记 原型</a>
     <nav class="wf-crumb">
-      <a href="workspaces.html">工作区</a> / <a href="ledgers.html">家庭账本</a> / <a href="settings.html">设置</a> / <a href="integrations.html">集成与 MCP</a> / <span>API 文档</span>
+      <a href="ledgers.html">家庭账本</a> / <a href="settings.html">设置</a> / <a href="integrations.html">集成与 MCP</a> / <span>API 文档</span>
     </nav>
-    <div class="wf-user"><span class="wf-avatar"></span><span>GitHub 用户</span></div>
+    <div class="wf-user"><span class="wf-avatar"></span><span>本地用户</span></div>
   </div>
   <div class="wf-body">
     <aside class="wf-sidebar">
@@ -60,24 +60,24 @@
         <div class="wf-doc-group">
           <h3>认证与用户</h3>
           <details class="wf-ep">
-            <summary><span class="wf-method">GET</span><span class="wf-endpoint">/auth/github/login</span><span class="wf-note">跳转 GitHub 授权</span></summary>
-            <div class="wf-note">无参数；成功后回调 /auth/github/callback 下发 httpOnly 会话 Cookie。</div>
+            <summary><span class="wf-method">POST</span><span class="wf-endpoint">/auth/local</span><span class="wf-note">本地登录</span></summary>
+            <div class="wf-note">提交账号和密码，成功后 下发 httpOnly 会话 Cookie。</div>
           </details>
           <details class="wf-ep">
             <summary><span class="wf-method">GET</span><span class="wf-endpoint">/users/me</span><span class="wf-note">当前用户</span></summary>
-            <div class="wf-code-block">200 OK · {"id":"u_001","github_login":"BaoXuebin","display_name":"BaoXuebin","email":"..."}</div>
+            <div class="wf-code-block">200 OK · {"id":"u_001","login":"BaoXuebin","display_name":"BaoXuebin","email":"..."}</div>
           </details>
         </div>
 
         <div class="wf-doc-group">
-          <h3>工作区与账本</h3>
+          <h3>账本管理</h3>
           <details class="wf-ep">
-            <summary><span class="wf-method">GET</span><span class="wf-endpoint">/teams</span><span class="wf-note">工作区列表</span></summary>
-            <div class="wf-note">返回当前用户加入的工作区，含角色（owner / editor / viewer）与账本数。</div>
+            <summary><span class="wf-method">GET</span><span class="wf-endpoint">/ledgers</span><span class="wf-note">账本列表</span></summary>
+            <div class="wf-note">返回当前用户可访问的账本及角色。</div>
           </details>
           <details class="wf-ep">
             <summary><span class="wf-method">POST</span><span class="wf-endpoint">/ledgers</span><span class="wf-note">新建账本</span></summary>
-            <div class="wf-note">Body：{"team_id","name","operating_currency":"CNY","start_date","opening_balances","is_bak"}。</div>
+            <div class="wf-note">Body：{"name","operating_currency":"CNY","start_date","opening_balances","is_bak"}。</div>
           </details>
           <details class="wf-ep">
             <summary><span class="wf-method">GET</span><span class="wf-endpoint">/ledgers/{ledger_id}/revision</span><span class="wf-note">当前修订号</span></summary>

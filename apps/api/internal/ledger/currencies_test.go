@@ -21,11 +21,7 @@ func newTestLedger(t *testing.T, operating string) (context.Context, db.Ledger, 
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { store.Close() })
-	user, err := store.UpsertGitHubUser(ctx, "cur", "cur", "", "Cur")
-	if err != nil {
-		t.Fatal(err)
-	}
-	team, err := store.CreateTeamWithOwner(ctx, uuid.NewString(), "test", user.ID)
+	user, err := store.UpsertUser(ctx, "cur", "cur", "", "Cur")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +30,7 @@ func newTestLedger(t *testing.T, operating string) (context.Context, db.Ledger, 
 		t.Fatal(err)
 	}
 	ledgerRow, err := store.CreateLedgerWithOwner(ctx, db.NewLedgerParams{
-		ID: uuid.NewString(), TeamID: team.ID, Name: "test",
+		ID: uuid.NewString(), Name: "test",
 		DataPath: dataPath, OperatingCurrency: operating,
 	}, user.ID)
 	if err != nil {

@@ -10,7 +10,6 @@ import (
 
 type NewLedgerParams struct {
 	ID                string
-	TeamID            string
 	Name              string
 	DataPath          string
 	OperatingCurrency string
@@ -20,7 +19,7 @@ type NewLedgerParams struct {
 }
 
 const ledgerSelect = `
-	SELECT l.id, l.team_id, l.name, l.data_path, l.operating_currency,
+	SELECT l.id, l.name, l.data_path, l.operating_currency,
 		COALESCE(l.start_date, ''), l.opening_balances, l.is_bak, l.revision, l.created_at,
 		lm.role,
 		(SELECT COUNT(*) FROM ledger_members lm2 WHERE lm2.ledger_id = l.id) AS member_count
@@ -42,9 +41,9 @@ func (s *Store) CreateLedgerWithOwner(ctx context.Context, p NewLedgerParams, ow
 	defer tx.Rollback()
 
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO ledgers (id, team_id, name, data_path, operating_currency, start_date, opening_balances, is_bak, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		p.ID, p.TeamID, p.Name, p.DataPath, p.OperatingCurrency, p.StartDate, p.OpeningBalances, p.IsBak, now); err != nil {
+		INSERT INTO ledgers (id, name, data_path, operating_currency, start_date, opening_balances, is_bak, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		p.ID, p.Name, p.DataPath, p.OperatingCurrency, p.StartDate, p.OpeningBalances, p.IsBak, now); err != nil {
 		return Ledger{}, err
 	}
 	if _, err := tx.ExecContext(ctx, `
@@ -57,7 +56,6 @@ func (s *Store) CreateLedgerWithOwner(ctx context.Context, p NewLedgerParams, ow
 	}
 	return Ledger{
 		ID:                p.ID,
-		TeamID:            p.TeamID,
 		Name:              p.Name,
 		DataPath:          p.DataPath,
 		OperatingCurrency: p.OperatingCurrency,
@@ -95,7 +93,7 @@ func (s *Store) GetLedgerForUser(ctx context.Context, ledgerID, userID string) (
 
 func (s *Store) GetLedger(ctx context.Context, ledgerID string) (*Ledger, error) {
 	row := s.db.QueryRowContext(ctx, `
-		SELECT l.id, l.team_id, l.name, l.data_path, l.operating_currency,
+		SELECT l.id, l.name, l.data_path, l.operating_currency,
 			COALESCE(l.start_date, ''), l.opening_balances, l.is_bak, l.revision, l.created_at,
 			'', 0
 		FROM ledgers l WHERE l.id = ?`, ledgerID)
@@ -135,7 +133,7 @@ func scanLedgers(rows *sql.Rows) ([]Ledger, error) {
 	ledgers := make([]Ledger, 0)
 	for rows.Next() {
 		var l Ledger
-		if err := rows.Scan(&l.ID, &l.TeamID, &l.Name, &l.DataPath, &l.OperatingCurrency,
+		if err := rows.Scan(&l.ID, &l.Name, &l.DataPath, &l.OperatingCurrency,
 			&l.StartDate, &l.OpeningBalances, &l.IsBak, &l.Revision, &l.CreatedAt,
 			&l.Role, &l.MemberCount); err != nil {
 			return nil, err
@@ -147,7 +145,7 @@ func scanLedgers(rows *sql.Rows) ([]Ledger, error) {
 
 func scanLedger(row rowScanner) (*Ledger, error) {
 	var l Ledger
-	if err := row.Scan(&l.ID, &l.TeamID, &l.Name, &l.DataPath, &l.OperatingCurrency,
+	if err := row.Scan(&l.ID, &l.Name, &l.DataPath, &l.OperatingCurrency,
 		&l.StartDate, &l.OpeningBalances, &l.IsBak, &l.Revision, &l.CreatedAt,
 		&l.Role, &l.MemberCount); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {

@@ -6,7 +6,7 @@ import (
 	"encoding/hex"
 )
 
-// RandomHex 生成 n 字节的随机十六进制字符串（会话令牌 / OAuth state）。
+// RandomHex 生成 n 字节的随机十六进制字符串（会话令牌）。
 func RandomHex(n int) string {
 	b := make([]byte, n)
 	if _, err := rand.Read(b); err != nil {

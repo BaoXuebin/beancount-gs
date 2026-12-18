@@ -53,13 +53,8 @@ func (h *AccountHandlers) Get(c *gin.Context) {
 }
 
 func (h *AccountHandlers) Open(c *gin.Context) {
-	l, ok := requireLedger(c, h.Store, "editor")
+	l, revision, ok := requireLedgerWrite(c, h.Store)
 	if !ok {
-		return
-	}
-	revision, err := parseRevisionHeader(c)
-	if err != nil {
-		Error(c, http.StatusUnprocessableEntity, "VALIDATION", "缺少或非法的 If-Revision-Match 头", nil)
 		return
 	}
 	var form gen.AccountOpen
@@ -79,7 +74,7 @@ func (h *AccountHandlers) Open(c *gin.Context) {
 	account, err := h.Service.OpenAccount(c.Request.Context(), *l, ledger.OpenAccount{
 		Account: form.Account, OpenedOn: form.OpenedOn.String(),
 		Currency: currency, Booking: booking,
-	}, revision, ledger.Actor{UserID: user.ID, Login: user.GitHubLogin})
+	}, revision, ledger.Actor{UserID: user.ID, Login: user.Login})
 	if err != nil {
 		h.writeAccountError(c, *l, err)
 		return
@@ -88,13 +83,8 @@ func (h *AccountHandlers) Open(c *gin.Context) {
 }
 
 func (h *AccountHandlers) BatchOpen(c *gin.Context) {
-	l, ok := requireLedger(c, h.Store, "editor")
+	l, revision, ok := requireLedgerWrite(c, h.Store)
 	if !ok {
-		return
-	}
-	revision, err := parseRevisionHeader(c)
-	if err != nil {
-		Error(c, http.StatusUnprocessableEntity, "VALIDATION", "缺少或非法的 If-Revision-Match 头", nil)
 		return
 	}
 	var form gen.AccountOpenBatch
@@ -118,7 +108,7 @@ func (h *AccountHandlers) BatchOpen(c *gin.Context) {
 		})
 	}
 	user := CurrentUser(c)
-	result, err := h.Service.BatchOpenAccounts(c.Request.Context(), *l, opens, revision, ledger.Actor{UserID: user.ID, Login: user.GitHubLogin})
+	result, err := h.Service.BatchOpenAccounts(c.Request.Context(), *l, opens, revision, ledger.Actor{UserID: user.ID, Login: user.Login})
 	if err != nil {
 		h.writeAccountError(c, *l, err)
 		return
@@ -130,13 +120,8 @@ func (h *AccountHandlers) BatchOpen(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"created": created, "skipped": result.Skipped})
 }
 func (h *AccountHandlers) Close(c *gin.Context) {
-	l, ok := requireLedger(c, h.Store, "editor")
+	l, revision, ok := requireLedgerWrite(c, h.Store)
 	if !ok {
-		return
-	}
-	revision, err := parseRevisionHeader(c)
-	if err != nil {
-		Error(c, http.StatusUnprocessableEntity, "VALIDATION", "缺少或非法的 If-Revision-Match 头", nil)
 		return
 	}
 	var form struct {
@@ -148,7 +133,7 @@ func (h *AccountHandlers) Close(c *gin.Context) {
 	}
 	user := CurrentUser(c)
 	account, err := h.Service.CloseAccount(c.Request.Context(), *l, c.Param("account"), form.ClosedOn,
-		revision, ledger.Actor{UserID: user.ID, Login: user.GitHubLogin})
+		revision, ledger.Actor{UserID: user.ID, Login: user.Login})
 	if err != nil {
 		h.writeAccountError(c, *l, err)
 		return
@@ -157,13 +142,8 @@ func (h *AccountHandlers) Close(c *gin.Context) {
 }
 
 func (h *AccountHandlers) Reopen(c *gin.Context) {
-	l, ok := requireLedger(c, h.Store, "editor")
+	l, revision, ok := requireLedgerWrite(c, h.Store)
 	if !ok {
-		return
-	}
-	revision, err := parseRevisionHeader(c)
-	if err != nil {
-		Error(c, http.StatusUnprocessableEntity, "VALIDATION", "缺少或非法的 If-Revision-Match 头", nil)
 		return
 	}
 	var form struct {
@@ -175,7 +155,7 @@ func (h *AccountHandlers) Reopen(c *gin.Context) {
 	}
 	user := CurrentUser(c)
 	account, err := h.Service.ReopenAccount(c.Request.Context(), *l, c.Param("account"), form.OpenedOn,
-		revision, ledger.Actor{UserID: user.ID, Login: user.GitHubLogin})
+		revision, ledger.Actor{UserID: user.ID, Login: user.Login})
 	if err != nil {
 		h.writeAccountError(c, *l, err)
 		return
@@ -184,13 +164,8 @@ func (h *AccountHandlers) Reopen(c *gin.Context) {
 }
 
 func (h *AccountHandlers) Balance(c *gin.Context) {
-	l, ok := requireLedger(c, h.Store, "editor")
+	l, revision, ok := requireLedgerWrite(c, h.Store)
 	if !ok {
-		return
-	}
-	revision, err := parseRevisionHeader(c)
-	if err != nil {
-		Error(c, http.StatusUnprocessableEntity, "VALIDATION", "缺少或非法的 If-Revision-Match 头", nil)
 		return
 	}
 	var form struct {
@@ -202,8 +177,8 @@ func (h *AccountHandlers) Balance(c *gin.Context) {
 		return
 	}
 	user := CurrentUser(c)
-	err = h.Service.BalanceAccount(c.Request.Context(), *l, c.Param("account"), form.Date, form.Number,
-		revision, ledger.Actor{UserID: user.ID, Login: user.GitHubLogin})
+	err := h.Service.BalanceAccount(c.Request.Context(), *l, c.Param("account"), form.Date, form.Number,
+		revision, ledger.Actor{UserID: user.ID, Login: user.Login})
 	if err != nil {
 		h.writeAccountError(c, *l, err)
 		return
@@ -229,13 +204,8 @@ func (h *AccountHandlers) ListTypes(c *gin.Context) {
 }
 
 func (h *AccountHandlers) AddType(c *gin.Context) {
-	l, ok := requireLedger(c, h.Store, "editor")
+	l, revision, ok := requireLedgerWrite(c, h.Store)
 	if !ok {
-		return
-	}
-	revision, err := parseRevisionHeader(c)
-	if err != nil {
-		Error(c, http.StatusUnprocessableEntity, "VALIDATION", "缺少或非法的 If-Revision-Match 头", nil)
 		return
 	}
 	var form gen.AccountTypeMapping
@@ -244,8 +214,8 @@ func (h *AccountHandlers) AddType(c *gin.Context) {
 		return
 	}
 	user := CurrentUser(c)
-	err = h.Service.UpsertAccountType(c.Request.Context(), *l, ledger.AccountType{Prefix: form.Prefix, Name: form.Name},
-		revision, ledger.Actor{UserID: user.ID, Login: user.GitHubLogin})
+	err := h.Service.UpsertAccountType(c.Request.Context(), *l, ledger.AccountType{Prefix: form.Prefix, Name: form.Name},
+		revision, ledger.Actor{UserID: user.ID, Login: user.Login})
 	if err != nil {
 		h.writeAccountError(c, *l, err)
 		return

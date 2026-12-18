@@ -90,38 +90,37 @@ func main() {
 	})
 
 	outbound := newHTTPClient(cfg.HTTPProxy, 15*time.Second)
-	oauth := &auth.GitHubOAuth{
-		ClientID:     cfg.GitHubClientID,
-		ClientSecret: cfg.GitHubClientSecret,
-		RedirectURL:  cfg.PublicURL + "/api/v2/auth/github/callback",
-		HTTP:         outbound,
-	}
 	authHandlers := &auth.Handlers{
-		Store:       store,
-		OAuth:       oauth,
-		PublicURL:   cfg.PublicURL,
-		FrontendURL: cfg.FrontendURL,
-		CookieName:  cfg.SessionCookie,
-		StateCookie: cfg.StateCookie,
-		SessionTTL:  30 * 24 * time.Hour,
+		Store:      store,
+		PublicURL:  cfg.PublicURL,
+		CookieName: cfg.SessionCookie,
+		SessionTTL: 30 * 24 * time.Hour,
 	}
 
-	api.GET("/auth/github/login", authHandlers.Login)
-	api.GET("/auth/github/callback", authHandlers.Callback)
+	setupCode, err := authHandlers.RegisterLocal(api)
+	if err != nil {
+		slog.Error("failed to check setup state", "err", err)
+		os.Exit(1)
+	}
+	if setupCode != "" {
+		slog.Info("Beanly 首次部署 · 一次性初始化码（请勿分享）", "setup_code", setupCode)
+	}
 	api.POST("/auth/logout", authHandlers.Logout)
 
 	authed := api.Group("", httpapi.RequireSession(store, cfg.SessionCookie))
 	authed.GET("/users/me", usersMe)
+	authed.GET("/users", authHandlers.Accounts)
+	authed.POST("/users", authHandlers.Accounts)
 
-	teamsHandlers := &httpapi.TeamsHandlers{Store: store}
 	ledgerHandlers := &httpapi.LedgerHandlers{
 		Store:       store,
 		DataRoot:    cfg.DataRoot,
 		TemplateDir: cfg.TemplateDir,
 	}
-	authed.GET("/teams", teamsHandlers.List)
-	authed.POST("/teams", teamsHandlers.Create)
 	authed.GET("/ledgers", ledgerHandlers.List)
+	authed.GET("/ledgers/:ledger_id/members", ledgerHandlers.Members)
+	authed.POST("/ledgers/:ledger_id/members", ledgerHandlers.Members)
+	authed.DELETE("/ledgers/:ledger_id/members/:user_id", ledgerHandlers.Members)
 	authed.POST("/ledgers", ledgerHandlers.Create)
 	authed.GET("/ledgers/:ledger_id", ledgerHandlers.Get)
 	authed.GET("/ledgers/:ledger_id/revision", ledgerHandlers.Revision)
@@ -191,7 +190,7 @@ func main() {
 	srv := &http.Server{Addr: addr, Handler: router}
 
 	go func() {
-		slog.Info("beancount-gs api listening", "addr", addr)
+		slog.Info("Beanly API listening", "addr", addr)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			slog.Error("server error", "err", err)
 			os.Exit(1)
@@ -217,11 +216,12 @@ func usersMe(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{
-		"id":            user.ID,
-		"github_login":  user.GitHubLogin,
-		"display_name":  user.DisplayName,
-		"email":         user.Email,
-		"created_at":    user.CreatedAt,
+		"id":           user.ID,
+		"is_admin":     user.IsAdmin,
+		"login":        user.Login,
+		"display_name": user.DisplayName,
+		"email":        user.Email,
+		"created_at":   user.CreatedAt,
 	})
 }
 

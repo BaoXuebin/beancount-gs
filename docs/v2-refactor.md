@@ -1,13 +1,13 @@
-# beancount-gs V2 重构方案
+# Beanly 豆记 V2 重构方案
 
-> 状态：v0.3（2026-08-02，关键决策已确认：GitHub OAuth2 / SQLite / 乐观并发 / 单实例 / AI 能力与 MCP 接入）
-> 定位：V2 = shadcn/ui 前端 + 前后端同仓 monorepo + SaaS 多用户协作
+> 状态：v0.3（2026-08-02，关键决策已确认：本地账号登录 / SQLite / 乐观并发 / 单实例 / AI 能力与 MCP 接入）
+> 定位：V2 = shadcn/ui 前端 + 前后端同仓 monorepo + 自托管 多用户协作
 
 ## 1. V2 目标
 
 1. **前端重写**：放弃 CRA 时代的旧前端，使用 shadcn/ui（React + Vite + TypeScript + Tailwind）重写，保持移动端适配。
 2. **单仓库**：前端源码与后端源码统一到一个仓库，通过 OpenAPI 契约共享类型，消除"构建产物塞进 public/ 且版本对不上"的问题。
-3. **SaaS 化**：从"单机单用户、ledgerId 即凭据"演进为"多用户、多团队、多人协作一个账本"，登录走 GitHub OAuth2。
+3. **自托管**：本地账号，账本级协作。
 4. **轻量部署**：单实例部署，元数据用 SQLite 内嵌，不做实时协同，先把复杂度降到最低。
 5. **保留核心价值**：beancount 纯文本账本仍是数据源（`month/*.bean`、`account/*.bean` 等），只是把"谁是谁、谁有什么权限"等元数据上数据库。
 
@@ -20,7 +20,7 @@ beancount-gs/
 │       ├── src/
 │       │   ├── app/             # 路由、布局、全局 Provider
 │       │   ├── components/      # shadcn 组件 + 通用业务组件
-│       │   ├── features/        # 按域组织：auth/workspace/ledger/transaction/account/stats/import/event
+│       │   ├── features/        # 按域组织：auth/ledger/transaction/account/stats/import/event
 │       │   ├── lib/             # API 客户端、hooks、格式化工具
 │       │   └── i18n/
 │       ├── package.json
@@ -64,11 +64,11 @@ beancount-gs/
 | i18n | i18next | 中文为主、英文为辅 |
 | Go | Go 1.22+ | 升级旧 1.17 |
 | HTTP | gin v1.10+（或迁移 chi/echo） | 升级旧 1.7.4，修复已知 CVE |
-| 元数据库 | SQLite（内嵌，WAL 模式） | 单实例零运维；存用户/团队/权限/审计，账本数据仍在文件 |
-| 认证 | GitHub OAuth2 | 无本地密码体系，省去密码重置/哈希管理 |
+| 元数据库 | SQLite（内嵌，WAL 模式） | 单实例零运维；存用户/账本权限/审计，账本数据仍在文件 |
+| 认证 | 本地管理员登录 | 初始化码创建账号，bcrypt 保存密码摘要 |
 | 构建 | pnpm workspaces | 前端 monorepo 管理 |
 
-## 4. 后端架构（SaaS 版）
+## 4. 后端架构（自托管 版）
 
 ### 4.1 分层与依赖方向
 
@@ -96,13 +96,10 @@ graph TD
 - 缓存以账本**修订号**为键：修订号变了，缓存整体失效，而不是到处手工"刷新缓存"。
 - 查询结果缓存（bean-query 结果）以 `(ledgerId, revision, queryHash)` 为键。
 
-### 4.3 认证与多租户（GitHub OAuth2）
+### 4.3 认证与多租户（本地管理员登录）
 
-- 登录流程：前端跳转 `/api/v2/auth/github/login` → 302 到 GitHub 授权页 → 回调 `/api/v2/auth/github/callback` → 用 GitHub 账号（`user:email` 权限取主邮箱）匹配/创建本地用户 → 签发 httpOnly Cookie 会话。
-- 用户表以 GitHub ID 为唯一键；首次登录自动创建用户和"个人团队"，后续可被邀请加入其他团队。
-- 开发环境：GitHub OAuth App 回调地址配 `http://localhost:10000/api/v2/auth/github/callback` 即可本地联调。
 - 无本地密码，不存密码哈希；session 存 SQLite（`sessions` 表），httpOnly + SameSite=Lax Cookie。
-- 租户模型：`团队(Team) → 账本(Ledger)`；用户在团队内，账本可再按成员授予角色。
+- 用户通过 ledger_members 获取单个账本的 owner、editor 或 viewer 权限。
 - 角色：`owner`（管理/删除）/ `editor`（读写）/ `viewer`（只读）。中间件对每个写接口校验。
 - 登录后所有账本操作走 `ledgerId + 会话`，不再用 `sha1(mail+secret)` 当凭据。
 
@@ -125,24 +122,13 @@ V2.0 采用**乐观并发 + 账本级写锁**，不做实时协同（详见 §6�
 ```sql
 PRAGMA foreign_keys = ON;
 
-users(id text pk,                 -- GitHub 用户 ID（字符串）
-      github_login text not null,
+users(id text pk,                 -- 本地用户 ID（字符串）
+      login text not null,
       email text,
       display_name text,
       created_at text not null default (datetime('now')));
 
-teams(id text pk,                 -- 随机 UUID 字符串
-      name text not null,
-      owner_user_id text not null references users(id),
-      created_at text not null default (datetime('now')));
-
-team_members(team_id text references teams,
-             user_id text references users,
-             role text not null,           -- owner / editor / viewer
-             primary key(team_id, user_id));
-
 ledgers(id text pk,
-        team_id text references teams not null,
         name text not null,
         data_path text not null unique,
         operating_currency text not null default 'CNY',
@@ -174,7 +160,7 @@ audit_logs(id integer primary key autoincrement,
 
 - `ledger_config.json`、`account_type.json`、`transaction_template.json`、`currency.json` 等元数据逐步迁移进 DB（模板/账户类型先迁，货币汇率仍由账本文件派生）。
 - 账本文件目录结构（`month/*.bean`、`account/*.bean`、`event/`、`price/`）不变，这是 beancount 生态的兼容底线。
-- 数据路径改为 `data/teams/{teamId}/ledgers/{ledgerId}/`，避免 v1 用哈希 id 平铺目录。
+- 数据路径改为 `data/ledgers/{ledgerId}/`，避免 v1 用哈希 id 平铺目录。
 
 ## 6. 协作模型决策
 
@@ -192,9 +178,8 @@ V2.0 已确认：普通表单编辑（交易/账户）走乐观并发；"源文�
 
 ```text
 /login  /register                  # 认证
-/workspaces                        # 团队列表（SaaS 新增）
-/w/{teamId}/ledgers                # 账本列表
-/w/{teamId}/ledgers/{ledgerId}
+/ledgers                # 账本列表
+/ledgers/{ledgerId}
   ├── /                            # 仪表盘（资产概览、月度收支）
   ├── /transactions                # 交易列表/筛选/批量导入
   ├── /accounts                    # 账户与资产
@@ -202,7 +187,7 @@ V2.0 已确认：普通表单编辑（交易/账户）走乐观并发；"源文�
   ├── /import                      # 支付宝/微信/工行/农行 CSV
   ├── /events                      # 事件
   ├── /source                      # 源文件查看/编辑（保留）
-  └── /settings                    # 账本设置 + 成员管理（SaaS 新增）
+  └── /settings                    # 账本设置 + 成员管理（自托管 新增）
 ```
 
 ### 7.2 状态与数据流
@@ -226,7 +211,6 @@ V2.0 已确认：普通表单编辑（交易/账户）走乐观并发；"源文�
 - 资源命名与幂等：交易写入支持 `Idempotency-Key`，防重复提交（移动端弱网场景重要）。
 - 新增端点：
   - `/api/v2/auth/*`：注册/登录/登出/当前用户
-  - `/api/v2/teams`、`/api/v2/teams/{id}/members`
   - `/api/v2/ledgers/{id}/members`、`/revision`
 - 文档：OpenAPI 3.0 存于 `packages/contracts/openapi.yaml`，CI 校验前后端一致。
 
@@ -243,7 +227,6 @@ services:
 
 - 本地开发：Go 直接跑（SQLite 自动初始化）+ Vite dev server 代理 `/api`，无需额外依赖。
 - 生产：单实例 docker-compose，一个容器跑全部；SQLite 文件与账本文件落在挂载卷。
-- GitHub OAuth 配置在 `apps/api/config.yaml`：`github_client_id` / `github_client_secret` / `public_url`（用于拼回调地址，如 `https://your.domain/api/v2/auth/github/callback`）与 `frontend_url`（登录成功后的跳转地址；开发模式填 `http://localhost:5173`，生产同域可留空）。部署域名需为 GitHub OAuth App 配置回调。
 - 备份：账本文件沿用 bak 机制，SQLite 用 `sqlite3 .backup` 定时快照（WAL 模式下安全）。
 - 多实例/对象存储不在 V2 范围内，架构上通过 repository 接口隔离，后续可平滑升级。
 - 日志：Go `log/slog` 结构化输出（request_id、ledger_id、user_id），替代 v1 的 `fmt.Printf` + 裸文件。
@@ -256,17 +239,16 @@ services:
 |---|---|---|
 | P0 基线 | v1 API 行为录成 golden/契约测试；修复 P0 安全洞（路径穿越） | v1 行为被测试锁定 |
 | P1 仓库重构 | 建立 monorepo 目录、`apps/web` 脚手架、`packages/contracts`；Go 迁移到 `cmd/`+`internal/` | 前后端可独立启动，CI 全绿 |
-| P2 SaaS 基座 | 用户/团队/权限/会话/审计 + PostgreSQL | 注册登录、建团队建账本、成员管理可用 |
+| P2 自托管 基座 | 用户/账本权限/会话/审计 + PostgreSQL | 注册登录、建账本、成员管理可用 |
 | P3 查询引擎 | 重写 `internal/beancount`：结构化输出解析 + 修订号缓存 | 交易/统计接口在 v2 下行为一致且有单测 |
 | P4 前端重写 | 按域迁移：auth → 账本 → 交易 → 账户 → 统计 → 导入 → 源文件 | 功能与 v1 对齐，移动端可用 |
 | P5 并发与收尾 | 乐观并发 409、幂等键、slog、备份策略、v1 下线 | v2 全量上线，v1 路由移除 |
 
 ## 11. 已确认决策（2026-08-02）
 
-1. **认证**：GitHub OAuth2，本地不存密码；会话用 httpOnly Cookie。
+1. **认证**：本地管理员登录，本地保存密码摘要；会话用 httpOnly Cookie。
 2. **元数据库**：SQLite（WAL 模式，内嵌单文件），单实例零运维。
 3. **协作深度**：乐观并发（revision + 409）+ 账本级内存写锁；不做实时协同。
-4. **团队模型**：团队 → 账本；角色 owner / editor / viewer；首次登录自动创建个人团队。
 5. **账本 ID**：v2 使用随机 UUID；v1 的 `sha1(mail+secret)` 不提供迁移入口，v1 数据通过"导出/导入账本文件"进入 v2。
 6. **部署形态**：单实例 docker-compose（一个容器）；多实例/对象存储留到 V2.x。
 

@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useAuth } from '@/auth/AuthContext'
+import { UserAccounts } from '@/components/UserAccounts'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { ArrowRight, FileArchive, Plus } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
@@ -14,23 +16,17 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { request } from '@/api/client'
 import { useFetch } from '@/api/useFetch'
-import type { Ledger, LedgerCreate, Team } from '@/api/types'
+import type { Ledger, LedgerCreate } from '@/api/types'
 import { BrandBar } from '@/components/BrandBar'
 import { PageLoading } from '@/components/PageLoading'
 import { BackupImportDialog } from '@/components/BackupImportDialog'
 
-export function LedgersPage() {
+export function LedgersPage({ autoOpen = false }: { autoOpen?: boolean }) {
+  const navigate = useNavigate()
+  const { user } = useAuth()
   const ledgers = useFetch<Ledger[]>('/ledgers')
-  const teams = useFetch<Team[]>('/teams')
 
   const [open, setOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
@@ -40,18 +36,10 @@ export function LedgersPage() {
 
   const openDialog = () => {
     setError(null)
-    setForm((prev) => ({
-      ...prev,
-      team_id: prev.team_id ?? teams.data?.[0]?.id ?? '',
-    }))
     setOpen(true)
   }
 
   const create = async () => {
-    if (!form.team_id) {
-      setError('请选择工作区')
-      return
-    }
     if (!form.name?.trim()) {
       setError('请填写账本名称')
       return
@@ -59,23 +47,27 @@ export function LedgersPage() {
     setBusy(true)
     setError(null)
     try {
-      await request<Ledger>('/ledgers', {
+      const created = await request<Ledger>('/ledgers', {
         method: 'POST',
         body: JSON.stringify({
-          team_id: form.team_id,
           name: form.name.trim(),
           operating_currency: form.operating_currency?.trim() || 'CNY',
           ...(form.start_date ? { start_date: form.start_date } : {}),
         }),
       })
-      setOpen(false)
-      setForm({ operating_currency: 'CNY' })
-      ledgers.refetch()
+      navigate('/ledgers/' + created.id + '/dashboard')
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
       setBusy(false)
     }
+  }
+
+  if (autoOpen && user && ledgers.data?.length && !ledgers.error && !importOpen) {
+    let last = ''
+    try { last = localStorage.getItem('beanly.lastLedger.' + user.id) ?? '' } catch { /* storage disabled */ }
+    const target = ledgers.data.length === 1 ? ledgers.data[0] : ledgers.data.find(l => l.id === last)
+    if (target) return <Navigate to={'/ledgers/' + target.id + '/dashboard'} replace />
   }
 
   const isEmpty =
@@ -85,29 +77,33 @@ export function LedgersPage() {
     <div className="flex min-h-screen flex-col">
       <BrandBar
         crumbs={[
-          { label: '工作区', to: '/workspaces' },
           { label: '账本' },
         ]}
       />
       <div className="w-full flex-1 px-4 py-8">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-xl font-semibold">账本</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              账本归属工作区，多人协作编辑，修订号控制并发
+              管理自己的账本和他人共享给你的账本。
             </p>
           </div>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              className={buttonVariants({ variant: 'outline' })}
-              onClick={() => setImportOpen(true)}
-            >
-              <FileArchive /> 导入 v1 账本
-            </button>
-            <button type="button" className={buttonVariants()} onClick={openDialog}>
-              <Plus /> 新建账本
-            </button>
+          <div className="flex flex-wrap gap-2">
+            {user?.is_admin && <UserAccounts />}
+            {!isEmpty && (
+              <>
+                <button
+                  type="button"
+                  className={buttonVariants({ variant: 'outline' })}
+                  onClick={() => setImportOpen(true)}
+                >
+                  <FileArchive /> 导入备份
+                </button>
+                <button type="button" className={buttonVariants()} onClick={openDialog}>
+                  <Plus /> 新建账本
+                </button>
+              </>
+            )}
           </div>
         </div>
 
@@ -120,7 +116,7 @@ export function LedgersPage() {
             {ledgers.error && <p className="text-sm text-destructive">加载失败：{ledgers.error}</p>}
             <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {ledgers.data?.map((ledger) => (
-                <Link key={ledger.id} to={`/ledgers/${ledger.id}/transactions`} className="group">
+                <Link key={ledger.id} to={`/ledgers/${ledger.id}/dashboard`} className="group">
                   <Card className="h-full transition-colors hover:border-primary">
                     <CardHeader>
                       <div className="flex items-center justify-between">
@@ -135,9 +131,6 @@ export function LedgersPage() {
                     </CardHeader>
                     <CardContent className="flex items-center justify-between">
                       <span className="text-xs text-muted-foreground">
-                        {teams.data?.find((t) => t.id === ledger.team_id)?.name
-                          ? `${teams.data.find((t) => t.id === ledger.team_id)?.name} · `
-                          : ''}
                         成员 {ledger.member_count ?? 0} · 修订 #{ledger.revision}
                       </span>
                       <span className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-primary transition-colors group-hover:border-primary/50 group-hover:bg-primary/5">
@@ -153,11 +146,12 @@ export function LedgersPage() {
               <Card className="mt-6">
                 <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
                   <p className="text-sm text-muted-foreground">
-                    还没有账本，先创建第一个账本开始记账
+                    从空白账本开始，或导入已有的 Beancount ZIP 备份。
                   </p>
                   <button type="button" className={buttonVariants()} onClick={openDialog}>
-                    <Plus /> 创建账本
+                    <Plus /> 创建第一个账本
                   </button>
+                  <button type="button" className={buttonVariants({ variant: 'outline' })} onClick={() => setImportOpen(true)}>导入备份</button>
                 </CardContent>
               </Card>
             )}
@@ -168,32 +162,9 @@ export function LedgersPage() {
           <DialogContent>
             <DialogHeader>
               <DialogTitle>新建账本</DialogTitle>
-              <DialogDescription>账本创建在你拥有 editor 及以上权限的工作区</DialogDescription>
+              <DialogDescription>创建后你将成为账本所有者，可在账本设置中添加成员。</DialogDescription>
             </DialogHeader>
             <div className="grid gap-4">
-              <div className="grid gap-1.5">
-                <Label>工作区</Label>
-                <Select
-                  value={form.team_id ?? null}
-                  onValueChange={(value) =>
-                    value && setForm((prev) => ({ ...prev, team_id: value }))
-                  }
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="选择工作区" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {teams.data?.map((team) => (
-                      <SelectItem key={team.id} value={team.id}>
-                        {team.name}（{team.role}）
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {teams.error && (
-                  <p className="text-xs text-destructive">工作区加载失败：{teams.error}</p>
-                )}
-              </div>
               <div className="grid gap-1.5">
                 <Label>账本名称</Label>
                 <Input
@@ -236,13 +207,12 @@ export function LedgersPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
-        <BackupImportDialog
-          open={importOpen}
+        {importOpen && <BackupImportDialog
+          open
           onOpenChange={setImportOpen}
-          teams={teams.data ?? []}
-          ledgers={ledgers.data ?? []}
+          ledgers={(ledgers.data ?? []).filter(l => l.role !== 'viewer')}
           onImported={() => ledgers.refetch()}
-        />
+        />}
       </div>
     </div>
   )

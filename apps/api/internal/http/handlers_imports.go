@@ -39,12 +39,8 @@ func (h *ImportHandlers) Preview(c *gin.Context) {
 }
 
 func (h *ImportHandlers) Confirm(c *gin.Context) {
-	l, ok := requireLedger(c, h.Store, "editor")
+	l, _, ok := requireLedgerWrite(c, h.Store)
 	if !ok {
-		return
-	}
-	if _, err := parseRevisionHeader(c); err != nil {
-		Error(c, http.StatusUnprocessableEntity, "VALIDATION", "缺少或非法的 If-Revision-Match 头", nil)
 		return
 	}
 	var form struct {
@@ -56,7 +52,7 @@ func (h *ImportHandlers) Confirm(c *gin.Context) {
 	}
 	user := CurrentUser(c)
 	result, err := h.Service.ImportConfirm(c.Request.Context(), *l, c.Param("source"), form.Rows,
-		ledger.Actor{UserID: user.ID, Login: user.GitHubLogin})
+		ledger.Actor{UserID: user.ID, Login: user.Login})
 	if err != nil {
 		slog.Error("import confirm failed", "err", err)
 		Error(c, http.StatusInternalServerError, "INTERNAL", "导入失败："+err.Error(), nil)

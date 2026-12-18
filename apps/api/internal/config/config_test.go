@@ -11,8 +11,6 @@ func TestLoadFromFile(t *testing.T) {
 	content := `port: 8080
 db_path: /data/test.db
 http_proxy: http://127.0.0.1:7890
-github_client_id: cid
-github_client_secret: secret
 ai_provider: ollama
 ai_model: qwen2.5
 `
@@ -26,7 +24,7 @@ ai_model: qwen2.5
 	if cfg.Port != 8080 || cfg.DBPath != "/data/test.db" {
 		t.Fatalf("file values not applied: %+v", cfg)
 	}
-	if cfg.GitHubClientID != "cid" || cfg.AIProvider != "ollama" || cfg.AIModel != "qwen2.5" {
+	if cfg.AIProvider != "ollama" || cfg.AIModel != "qwen2.5" {
 		t.Fatalf("secrets not applied: %+v", cfg)
 	}
 	if cfg.HTTPProxy != "http://127.0.0.1:7890" {
@@ -35,9 +33,6 @@ ai_model: qwen2.5
 	// 未填字段补默认
 	if cfg.DataRoot != "data" || cfg.PublicURL != "http://localhost:8080" {
 		t.Fatalf("defaults not applied: %+v", cfg)
-	}
-	if cfg.FrontendURL != "http://localhost:8080" {
-		t.Fatalf("frontend_url should default to public_url: %+v", cfg)
 	}
 }
 

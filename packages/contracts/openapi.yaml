@@ -1,13 +1,13 @@
 openapi: 3.0.3
 info:
-  title: beancount-gs API
+  title: Beanly 豆记 API
   version: 2.0.0
   description: |
-    beancount-gs V2 REST API。命名遵循 beancount 领域术语（narration / postings / units / cost /
+    Beanly 豆记 V2 REST API。命名遵循 beancount 领域术语（narration / postings / units / cost /
     operating_currency / opening_balances 等），JSON 字段统一 snake_case。
 
     认证：
-    - cookieAuth：浏览器会话（GitHub OAuth2 登录后下发 httpOnly Cookie）。
+    - cookieAuth：浏览器会话（本地账号 登录后下发 httpOnly Cookie）。
     - bearerAuth：Agent / 第三方通过 API Key 接入（MCP 亦使用同一套 Key）。
 
     并发：所有写接口要求请求头 `If-Revision-Match: <ledger_revision>`（或用 body 字段
@@ -19,11 +19,9 @@ security:
   - bearerAuth: []
 tags:
   - name: auth
-    description: 认证（GitHub OAuth2）
+    description: 认证（本地账号）
   - name: users
     description: 当前用户
-  - name: teams
-    description: 工作区（团队）
   - name: ledgers
     description: 账本
   - name: accounts
@@ -45,28 +43,61 @@ tags:
   - name: integrations
     description: API Keys 与审计
 paths:
-  /auth/github/login:
+  /setup:
     get:
       tags: [auth]
-      summary: 跳转 GitHub 授权
+      summary: 查询首次部署状态
+      security: []
       responses:
-        "302":
-          description: 重定向到 GitHub OAuth 授权页
-  /auth/github/callback:
-    get:
+        "200":
+          description: 是否需要初始化、是否存在旧用户
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [required, legacy]
+                properties:
+                  required: { type: boolean }
+                  legacy: { type: boolean }
+    post:
       tags: [auth]
-      summary: GitHub OAuth 回调
-      parameters:
-        - name: code
-          in: query
-          required: true
-          schema: { type: string }
-        - name: state
-          in: query
-          schema: { type: string }
+      summary: 初始化本地管理员并登录
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [login, password, code]
+              properties:
+                login: { type: string }
+                password: { type: string, format: password, writeOnly: true }
+                code: { type: string, writeOnly: true }
       responses:
-        "302": { description: 成功后重定向到前端，并下发会话 Cookie }
+        "204": { description: 初始化成功 }
+        "400": { description: 输入无效 }
+        "403": { description: 初始化码无效 }
+        "409": { description: 实例已初始化 }
+  /auth/local:
+    post:
+      tags: [auth]
+      summary: 本地账号登录
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [login, password]
+              properties:
+                login: { type: string }
+                password: { type: string, format: password, writeOnly: true }
+      responses:
+        "204": { description: 已登录并下发会话 Cookie }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { description: 请稍后重试 }
   /auth/logout:
     post:
       tags: [auth]
@@ -83,82 +114,36 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/User" }
-  /teams:
+  /users:
     get:
-      tags: [teams]
-      summary: 当前用户所在工作区列表
+      tags: [users]
+      summary: 实例管理员查看本地用户
       responses:
         "200":
-          description: 工作区列表
+          description: 用户列表
           content:
             application/json:
               schema:
                 type: array
-                items: { $ref: "#/components/schemas/Team" }
+                items: { $ref: "#/components/schemas/LocalAccount" }
     post:
-      tags: [teams]
-      summary: 新建工作区（创建者成为 owner）
+      tags: [users]
+      summary: 创建用户或按 ID 启用未设置密码的旧用户
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/TeamCreate" }
+            schema:
+              type: object
+              required: [login, password]
+              properties:
+                id: { type: string }
+                login: { type: string }
+                password: { type: string, format: password, writeOnly: true }
       responses:
-        "201":
-          description: 创建成功
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Team" }
-        "422": { $ref: "#/components/responses/Unprocessable" }
-  /teams/{team_id}/members:
-    get:
-      tags: [teams]
-      summary: 工作区成员列表
-      parameters:
-        - { $ref: "#/components/parameters/TeamId" }
-      responses:
-        "200":
-          description: 成员列表
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/Membership" }
-    post:
-      tags: [teams]
-      summary: 邀请成员（owner 权限）
-      parameters:
-        - { $ref: "#/components/parameters/TeamId" }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/MembershipInvite" }
-      responses:
-        "201": { description: 邀请已发送 }
-        "403": { $ref: "#/components/responses/Forbidden" }
-  /teams/{team_id}/members/{user_id}:
-    patch:
-      tags: [teams]
-      summary: 修改成员角色
-      parameters:
-        - { $ref: "#/components/parameters/TeamId" }
-        - { $ref: "#/components/parameters/UserId" }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/RoleUpdate" }
-      responses:
-        "200": { description: 角色已更新 }
-    delete:
-      tags: [teams]
-      summary: 移除成员
-      parameters:
-        - { $ref: "#/components/parameters/TeamId" }
-        - { $ref: "#/components/parameters/UserId" }
-      responses:
-        "204": { description: 已移除 }
+        "204": { description: 用户已启用 }
+        "403": { description: 仅实例管理员可操作 }
+        "409": { description: 账号冲突 }
   /ledgers:
     get:
       tags: [ledgers]
@@ -221,9 +206,8 @@ paths:
           multipart/form-data:
             schema:
               type: object
-              required: [team_id, name, file]
+              required: [name, file]
               properties:
-                team_id: { type: string }
                 name: { type: string, description: 新账本名称 }
                 operating_currency: { type: string, default: CNY }
                 skip_validation:
@@ -284,7 +268,7 @@ paths:
                 items: { $ref: "#/components/schemas/Membership" }
     post:
       tags: [ledgers]
-      summary: 邀请成员（owner）
+      summary: 添加成员或调整角色（仅所有者）
       parameters:
         - { $ref: "#/components/parameters/LedgerId" }
       requestBody:
@@ -293,7 +277,17 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/MembershipInvite" }
       responses:
-        "201": { description: 邀请已发送 }
+        "204": { description: 成员权限已更新 }
+  /ledgers/{ledger_id}/members/{user_id}:
+    delete:
+      tags: [ledgers]
+      summary: 移除账本成员（仅所有者）
+      parameters:
+        - { $ref: "#/components/parameters/LedgerId" }
+        - { $ref: "#/components/parameters/UserId" }
+      responses:
+        "204": { description: 已移除 }
+
   /ledgers/{ledger_id}/revision:
     get:
       tags: [ledgers]
@@ -1168,7 +1162,7 @@ components:
       type: apiKey
       in: cookie
       name: session
-      description: GitHub OAuth2 登录后下发的 httpOnly 会话 Cookie
+      description: 本地账号 登录后下发的 httpOnly 会话 Cookie
     bearerAuth:
       type: http
       scheme: bearer
@@ -1177,11 +1171,6 @@ components:
   parameters:
     LedgerId:
       name: ledger_id
-      in: path
-      required: true
-      schema: { type: string }
-    TeamId:
-      name: team_id
       in: path
       required: true
       schema: { type: string }
@@ -1264,48 +1253,37 @@ components:
         request_id: { type: string }
     User:
       type: object
-      required: [id, github_login, display_name]
+      required: [id, login, display_name]
       properties:
         id: { type: string }
-        github_login: { type: string }
+        login: { type: string }
         display_name: { type: string }
         email: { type: string, nullable: true }
         created_at: { type: string, format: date-time }
-    Team:
+        is_admin: { type: boolean }
+    LocalAccount:
       type: object
-      required: [id, name, role]
+      required: [id, login, active, is_admin]
       properties:
         id: { type: string }
-        name: { type: string }
-        role: { $ref: "#/components/schemas/Role" }
-        member_count: { type: integer }
-        ledger_count: { type: integer }
-        created_at: { type: string, format: date-time }
-    TeamCreate:
-      type: object
-      required: [name]
-      properties:
-        name: { type: string, example: 家庭 }
+        login: { type: string }
+        active: { type: boolean }
+        is_admin: { type: boolean }
     Membership:
       type: object
-      required: [user_id, github_login, role]
+      required: [user_id, login, role]
       properties:
         user_id: { type: string }
-        github_login: { type: string }
+        login: { type: string }
         display_name: { type: string }
         role: { $ref: "#/components/schemas/Role" }
         status: { type: string, enum: [active, pending], default: active }
     MembershipInvite:
       type: object
-      required: [github_login_or_email, role]
+      required: [login, role]
       properties:
-        github_login_or_email: { type: string }
-        role: { $ref: "#/components/schemas/Role" }
-    RoleUpdate:
-      type: object
-      required: [role]
-      properties:
-        role: { $ref: "#/components/schemas/Role" }
+        login: { type: string }
+        role: { type: string, enum: [editor, viewer] }
     Role:
       type: string
       enum: [owner, editor, viewer]
@@ -1314,7 +1292,6 @@ components:
       required: [id, name, operating_currency, revision, role]
       properties:
         id: { type: string }
-        team_id: { type: string }
         name: { type: string }
         data_path: { type: string }
         operating_currency: { type: string, example: CNY }
@@ -1327,9 +1304,8 @@ components:
         created_at: { type: string, format: date-time }
     LedgerCreate:
       type: object
-      required: [team_id, name, operating_currency]
+      required: [name, operating_currency]
       properties:
-        team_id: { type: string }
         name: { type: string }
         operating_currency: { type: string, default: CNY }
         start_date: { type: string, format: date }
@@ -1602,7 +1578,7 @@ components:
         id: { type: integer }
         ledger_id: { type: string, nullable: true }
         user_id: { type: string }
-        actor: { type: string, description: GitHub 登录名或 API Key 名称 }
+        actor: { type: string, description: 账号名或 API Key 名称 }
         action: { type: string }
         object: { type: string }
         detail: { type: object, additionalProperties: true }

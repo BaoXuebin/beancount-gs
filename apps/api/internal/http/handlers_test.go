@@ -30,11 +30,7 @@ func TestLedgerFlow(t *testing.T) {
 	}
 	defer store.Close()
 
-	user, err := store.UpsertGitHubUser(ctx, "111", "alice", "alice@example.com", "Alice")
-	if err != nil {
-		t.Fatal(err)
-	}
-	team, err := store.CreateTeamWithOwner(ctx, uuid.NewString(), "家庭", user.ID)
+	user, err := store.UpsertUser(ctx, "111", "alice", "alice@example.com", "Alice")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +52,7 @@ func TestLedgerFlow(t *testing.T) {
 	authed.GET("/ledgers/:ledger_id", ledgerH.Get)
 	authed.GET("/ledgers/:ledger_id/revision", ledgerH.Revision)
 
-	body, _ := json.Marshal(gen.LedgerCreate{TeamId: team.ID, Name: "家庭账本", OperatingCurrency: "CNY"})
+	body, _ := json.Marshal(gen.LedgerCreate{Name: "家庭账本", OperatingCurrency: "CNY"})
 	req := httptest.NewRequest(http.MethodPost, "/api/v2/ledgers", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.AddCookie(&http.Cookie{Name: "bgs_session", Value: token})
@@ -72,9 +68,50 @@ func TestLedgerFlow(t *testing.T) {
 	if created.Name != "家庭账本" || created.Role != gen.Role("owner") || created.Revision != 0 {
 		t.Fatalf("unexpected ledger: %+v", created)
 	}
-	if created.DataPath == nil {
-		t.Fatal("data_path missing")
+	if created.DataPath == nil || *created.DataPath != filepath.Join(ledgerH.DataRoot, "ledgers", created.Id) {
+		t.Fatal("unexpected data_path")
 	}
+	t.Run("member roles", func(t *testing.T) {
+		if ok, err := store.AddAccount(ctx, "", "bob", []byte("hash")); err != nil || !ok {
+			t.Fatal("create account", err)
+		}
+		id, _, err := store.Credentials(ctx, "bob")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.CreateSession(ctx, uuid.NewString(), id, security.HashToken("bob-session"), time.Now().Add(time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+		authed.GET("/ledgers/:ledger_id/members", ledgerH.Members)
+		authed.POST("/ledgers/:ledger_id/members", ledgerH.Members)
+		authed.DELETE("/ledgers/:ledger_id/members/:user_id", ledgerH.Members)
+		authed.POST("/ledgers/:ledger_id/write", func(c *gin.Context) {
+			if _, ok := requireLedger(c, store, "editor"); ok {
+				c.Status(204)
+			}
+		})
+		check := func(method, path, key, body string, status int) {
+			t.Helper()
+			req := httptest.NewRequest(method, "/api/v2/ledgers/"+created.Id+path, strings.NewReader(body))
+			req.Header.Set("Content-Type", "application/json")
+			req.AddCookie(&http.Cookie{Name: "bgs_session", Value: key})
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, req)
+			if w.Code != status {
+				t.Fatalf("%s %s: %d %s", method, path, w.Code, w.Body)
+			}
+		}
+		const editor = `{"login":"bob","role":"editor"}`
+		check("GET", "/members", "bob-session", "", 404)
+		check("POST", "/members", token, `{"login":"bob","role":"viewer"}`, 204)
+		check("GET", "/members", "bob-session", "", 200)
+		check("POST", "/write", "bob-session", "", 403)
+		check("POST", "/members", "bob-session", editor, 403)
+		check("POST", "/members", token, editor, 204)
+		check("POST", "/write", "bob-session", "", 204)
+		check("DELETE", "/members/"+id, token, "", 204)
+		check("GET", "/members", "bob-session", "", 404)
+	})
 	content, err := os.ReadFile(filepath.Join(*created.DataPath, "index.bean"))
 	if err != nil {
 		t.Fatalf("ledger files not initialized: %v", err)
@@ -101,7 +138,7 @@ func TestLedgerFlow(t *testing.T) {
 	}
 
 	// 非成员访问 → 404
-	other, err := store.UpsertGitHubUser(ctx, "222", "bob", "", "Bob")
+	other, err := store.UpsertUser(ctx, "222", "bob", "", "Bob")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,11 +177,7 @@ func TestTransactionFlow(t *testing.T) {
 	}
 	defer store.Close()
 
-	user, err := store.UpsertGitHubUser(ctx, "1", "alice", "", "Alice")
-	if err != nil {
-		t.Fatal(err)
-	}
-	team, err := store.CreateTeamWithOwner(ctx, uuid.NewString(), "家庭", user.ID)
+	user, err := store.UpsertUser(ctx, "1", "alice", "", "Alice")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +187,7 @@ func TestTransactionFlow(t *testing.T) {
 	}
 	dataPath := filepath.Join(t.TempDir(), "ledger")
 	ledgerRow, err := store.CreateLedgerWithOwner(ctx, db.NewLedgerParams{
-		ID: uuid.NewString(), TeamID: team.ID, Name: "家庭账本",
+		ID: uuid.NewString(), Name: "家庭账本",
 		DataPath: dataPath, OperatingCurrency: "CNY",
 	}, user.ID)
 	if err != nil {
@@ -182,6 +215,20 @@ func TestTransactionFlow(t *testing.T) {
 	body := `{"date":"2026-08-02","payee":"盒马鲜生","narration":"日常采购","tags":["Food"],"postings":[
 		{"account":"Expenses:Food","units":{"number":"-120.00","currency":"CNY"}},
 		{"account":"Assets:Cash","units":{"number":"120.00","currency":"CNY"}}]}`
+	for _, header := range []string{"", "invalid"} {
+		req := httptest.NewRequest(http.MethodPost, "/api/v2/ledgers/"+ledgerRow.ID+"/transactions", bytes.NewBufferString(body))
+		req.Header.Set("Content-Type", "application/json")
+		if header != "" {
+			req.Header.Set("If-Revision-Match", header)
+		}
+		req.AddCookie(&http.Cookie{Name: "bgs_session", Value: token})
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+
+		if w.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("revision %q: got %d", header, w.Code)
+		}
+	}
 	req := httptest.NewRequest(http.MethodPost, "/api/v2/ledgers/"+ledgerRow.ID+"/transactions", bytes.NewBufferString(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("If-Revision-Match", "0")

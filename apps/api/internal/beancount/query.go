@@ -54,6 +54,9 @@ func (CmdEngine) Check(ctx context.Context, indexBeanPath string) ([]string, err
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
+		if strings.TrimSpace(stderr.String()) == "" {
+			return nil, err
+		}
 		lines := strings.Split(stderr.String(), "\n")
 		result := make([]string, 0, len(lines))
 		for _, l := range lines {

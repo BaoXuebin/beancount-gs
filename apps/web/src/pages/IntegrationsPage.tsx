@@ -64,7 +64,7 @@ export function IntegrationsPage() {
   const configJson = JSON.stringify(
     {
       mcpServers: {
-        'beancount-gs': {
+        'beanly': {
           type: 'http',
           url: mcpUrl,
           headers: { Authorization: 'Bearer <API_KEY>' },

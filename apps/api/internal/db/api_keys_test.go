@@ -17,7 +17,7 @@ func TestApiKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	user, err := store.UpsertGitHubUser(ctx, "1", "alice", "", "Alice")
+	user, err := store.UpsertUser(ctx, "1", "alice", "", "Alice")
 	if err != nil {
 		t.Fatal(err)
 	}

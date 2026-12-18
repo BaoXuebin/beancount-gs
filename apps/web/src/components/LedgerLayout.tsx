@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useAuth } from '@/auth/AuthContext'
+import { Brand } from '@/components/Brand'
 import { NavLink, Outlet, useParams } from 'react-router-dom'
 import {
   BarChart3,
@@ -45,6 +47,11 @@ function initialSidebarCollapsed(): boolean {
 export function LedgerLayout() {
   const { ledgerId = '' } = useParams()
   const ledger = useFetch<Ledger>(`/ledgers/${ledgerId}`)
+  const { user } = useAuth()
+  useEffect(() => {
+    if (!user || ledger.data?.id !== ledgerId || ledger.error) return
+    try { localStorage.setItem('beanly.lastLedger.' + user.id, ledgerId) } catch { /* storage disabled */ }
+  }, [user, ledger.data, ledger.error, ledgerId])
   const [collapsed, setCollapsed] = useState(initialSidebarCollapsed)
 
   const toggleSidebar = () => {
@@ -65,10 +72,10 @@ export function LedgerLayout() {
       <header className="sticky top-0 z-10 border-b bg-background/80 backdrop-blur">
         <div className="flex w-full items-center justify-between gap-3 px-4 py-2.5">
           <div className="flex min-w-0 items-center gap-2">
+            <Brand />
             <Breadcrumb
               items={[
-                { label: '工作区', to: '/workspaces' },
-                { label: '账本', to: '/ledgers' },
+                { label: '切换账本', to: '/ledgers' },
                 { label: ledger.data?.name ?? (ledger.loading ? '加载中…' : '账本') },
               ]}
             />

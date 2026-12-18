@@ -134,17 +134,13 @@ func TestCreateWritesMonthFile(t *testing.T) {
 	}
 	defer store.Close()
 
-	user, err := store.UpsertGitHubUser(ctx, "1", "alice", "", "Alice")
-	if err != nil {
-		t.Fatal(err)
-	}
-	team, err := store.CreateTeamWithOwner(ctx, uuid.NewString(), "家庭", user.ID)
+	user, err := store.UpsertUser(ctx, "1", "alice", "", "Alice")
 	if err != nil {
 		t.Fatal(err)
 	}
 	dataPath := filepath.Join(t.TempDir(), "ledger")
 	ledgerRow, err := store.CreateLedgerWithOwner(ctx, db.NewLedgerParams{
-		ID: uuid.NewString(), TeamID: team.ID, Name: "家庭账本",
+		ID: uuid.NewString(), Name: "家庭账本",
 		DataPath: dataPath, OperatingCurrency: "CNY",
 	}, user.ID)
 	if err != nil {
@@ -198,10 +194,9 @@ func TestStaleRevisionFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	user, _ := store.UpsertGitHubUser(ctx, "1", "alice", "", "Alice")
-	team, _ := store.CreateTeamWithOwner(ctx, uuid.NewString(), "家庭", user.ID)
+	user, _ := store.UpsertUser(ctx, "1", "alice", "", "Alice")
 	ledgerRow, _ := store.CreateLedgerWithOwner(ctx, db.NewLedgerParams{
-		ID: uuid.NewString(), TeamID: team.ID, Name: "账本",
+		ID: uuid.NewString(), Name: "账本",
 		DataPath: filepath.Join(t.TempDir(), "ledger"), OperatingCurrency: "CNY",
 	}, user.ID)
 	svc := &Service{Store: store, Engine: &fakeEngine{}, Now: time.Now}
@@ -224,17 +219,13 @@ func TestUpdateAndDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	user, err := store.UpsertGitHubUser(ctx, "1", "alice", "", "Alice")
-	if err != nil {
-		t.Fatal(err)
-	}
-	team, err := store.CreateTeamWithOwner(ctx, uuid.NewString(), "家庭", user.ID)
+	user, err := store.UpsertUser(ctx, "1", "alice", "", "Alice")
 	if err != nil {
 		t.Fatal(err)
 	}
 	dataPath := filepath.Join(t.TempDir(), "ledger")
 	ledgerRow, err := store.CreateLedgerWithOwner(ctx, db.NewLedgerParams{
-		ID: uuid.NewString(), TeamID: team.ID, Name: "家庭账本",
+		ID: uuid.NewString(), Name: "家庭账本",
 		DataPath: dataPath, OperatingCurrency: "CNY",
 	}, user.ID)
 	if err != nil {

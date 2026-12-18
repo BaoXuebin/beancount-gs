@@ -24,7 +24,6 @@ import {
 import { ApiError, request } from '@/api/client'
 import { useFetch } from '@/api/useFetch'
 import type { Ledger, Membership } from '@/api/types'
-import { NotImplemented } from '@/components/NotImplemented'
 import { LoadingHint } from '@/components/LoadingHint'
 
 export function SettingsPage() {
@@ -32,33 +31,43 @@ export function SettingsPage() {
   const navigate = useNavigate()
   const ledger = useFetch<Ledger>(`/ledgers/${ledgerId}`)
   const members = useFetch<Membership[]>(`/ledgers/${ledgerId}/members`)
-  const [inviteOpen, setInviteOpen] = useState(false)
+  const [memberOpen, setMemberOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [invite, setInvite] = useState({ github_login_or_email: '', role: 'editor' })
+  const [member, setMember] = useState({ login: '', role: 'editor' })
 
-  const membersNotImplemented = members.errorStatus === 404
 
-  const sendInvite = async () => {
+  const removeMember = async (m: Membership) => {
+    if (!window.confirm('确定移除 ' + m.login + ' 对此账本的访问权限？')) return
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      await request('/ledgers/' + ledgerId + '/members/' + m.user_id, { method: 'DELETE' })
+      members.refetch()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const saveMember = async () => {
     setBusy(true)
     setError(null)
     setNotice(null)
     try {
       await request(`/ledgers/${ledgerId}/members`, {
         method: 'POST',
-        body: JSON.stringify(invite),
+        body: JSON.stringify(member),
       })
-      setInviteOpen(false)
-      setNotice(`已邀请 ${invite.github_login_or_email}（${invite.role}）`)
+      setMemberOpen(false)
+      setNotice(`已更新 ${member.login}（${member.role}）`)
       members.refetch()
     } catch (err) {
-      if (err instanceof ApiError && err.status === 404) {
-        setError('成员邀请接口尚未实现（OpenAPI 已定义），无法发送')
-      } else {
-        setError(err instanceof Error ? err.message : String(err))
-      }
+      setError(err instanceof Error ? err.message : String(err))
     } finally {
       setBusy(false)
     }
@@ -137,12 +146,11 @@ export function SettingsPage() {
           <Card className="mt-4">
             <CardHeader>
               <CardTitle className="text-base">成员</CardTitle>
-              <CardDescription>账本成员与角色 · 角色决定可执行的操作</CardDescription>
+              <CardDescription>只有所有者可添加成员或调整角色。</CardDescription>
             </CardHeader>
             <CardContent>
               {members.loading && <Skeleton className="h-20" />}
-              {membersNotImplemented && <NotImplemented feature="成员管理" />}
-              {!members.loading && !membersNotImplemented && members.error && (
+              {!members.loading && members.error && (
                 <p className="text-sm text-destructive">加载失败：{members.error}</p>
               )}
               {members.data && (
@@ -151,32 +159,44 @@ export function SettingsPage() {
                     <TableRow>
                       <TableHead>用户</TableHead>
                       <TableHead>角色</TableHead>
-                      <TableHead>状态</TableHead>
+                      <TableHead>{l.role === 'owner' && '操作'}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {members.data.map((m) => (
                       <TableRow key={m.user_id}>
-                        <TableCell>{m.display_name || m.github_login}</TableCell>
+                        <TableCell>{m.display_name && m.display_name !== m.login ? m.display_name + " (@" + m.login + ")" : m.login}</TableCell>
                         <TableCell>{m.role}</TableCell>
-                        <TableCell>{m.status}</TableCell>
+                        <TableCell>
+                          {l.role === 'owner' && m.role !== 'owner' && (
+                            <div className="flex gap-3">
+                              <button disabled={busy} className="text-primary" onClick={() => {
+                                setError(null)
+                                setMember({ login: m.login, role: m.role })
+                                setMemberOpen(true)
+                              }}>修改角色</button>
+                              <button disabled={busy} className="text-destructive" onClick={() => removeMember(m)}>移除</button>
+                            </div>
+                          )}
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
                 </Table>
               )}
-              <div className="mt-3">
+              {l.role === 'owner' && <div className="mt-3">
                 <button
                   type="button"
                   className={buttonVariants({ variant: 'outline', size: 'sm' })}
                   onClick={() => {
                     setError(null)
-                    setInviteOpen(true)
+                    setMember({ login: '', role: 'viewer' })
+                    setMemberOpen(true)
                   }}
                 >
-                  + 邀请成员（GitHub 用户名 / 邮箱）
+                  + 添加成员
                 </button>
-              </div>
+              </div>}
             </CardContent>
           </Card>
 
@@ -251,40 +271,41 @@ export function SettingsPage() {
         </>
       )}
 
-      <Dialog open={inviteOpen} onOpenChange={(o) => !o && setInviteOpen(false)}>
+      <Dialog open={memberOpen} onOpenChange={(o) => !o && setMemberOpen(false)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>邀请成员</DialogTitle>
-            <DialogDescription>被邀请人需先通过 GitHub 登录，接受后按角色开放权限</DialogDescription>
+            <DialogTitle>设置账本成员</DialogTitle>
+            <DialogDescription>填写已启用的本地账号，保存后立即生效。已有成员将更新角色。</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4">
             <div className="grid gap-1.5">
-              <Label>GitHub 用户名 / 邮箱</Label>
+              <Label>本地账号</Label>
               <Input
-                value={invite.github_login_or_email}
-                onChange={(e) => setInvite((f) => ({ ...f, github_login_or_email: e.target.value }))}
-                placeholder="多个用逗号分隔"
+                value={member.login}
+                onChange={(e) => setMember((f) => ({ ...f, login: e.target.value }))}
+                placeholder="输入一个账号"
               />
             </div>
             <div className="grid gap-1.5">
               <Label>角色</Label>
-              <Input
-                value={invite.role}
-                onChange={(e) => setInvite((f) => ({ ...f, role: e.target.value }))}
-                placeholder="editor（默认）/ owner / viewer"
-              />
+              <select className="h-9 rounded-lg border bg-background px-2" value={member.role}
+                onChange={e => setMember(f => ({ ...f, role: e.target.value }))}>
+                <option value="viewer">只读 · 查看账本</option>
+                <option value="editor">编辑 · 查看和修改账本</option>
+              </select>
+              {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             </div>
           </div>
           <DialogFooter>
             <button
               type="button"
               className={buttonVariants({ variant: 'outline' })}
-              onClick={() => setInviteOpen(false)}
+              onClick={() => setMemberOpen(false)}
             >
               取消
             </button>
-            <button type="button" className={buttonVariants()} disabled={busy} onClick={sendInvite}>
-              {busy ? '发送中…' : '发送邀请'}
+            <button type="button" className={buttonVariants()} disabled={busy} onClick={saveMember}>
+              {busy ? '保存中…' : '保存权限'}
             </button>
           </DialogFooter>
         </DialogContent>

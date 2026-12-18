@@ -17,12 +17,12 @@ func (s *Store) CreateSession(ctx context.Context, sessionID, userID, tokenHash 
 func (s *Store) UserBySession(ctx context.Context, tokenHash string) (*User, error) {
 	var u User
 	err := s.db.QueryRowContext(ctx, `
-		SELECT u.id, u.github_id, u.github_login, COALESCE(u.email, ''), u.display_name, u.created_at
+		SELECT u.id, u.github_id, u.github_login, COALESCE(u.email, ''), u.display_name, u.created_at, u.is_admin
 		FROM sessions s
 		JOIN users u ON u.id = s.user_id
 		WHERE s.token_hash = ? AND s.expires_at > ?`,
 		tokenHash, time.Now().UTC().Format(time.RFC3339)).
-		Scan(&u.ID, &u.GitHubID, &u.GitHubLogin, &u.Email, &u.DisplayName, &u.CreatedAt)
+		Scan(&u.ID, &u.ExternalID, &u.Login, &u.Email, &u.DisplayName, &u.CreatedAt, &u.IsAdmin)
 	if err != nil {
 		return nil, fmt.Errorf("session lookup: %w", err)
 	}

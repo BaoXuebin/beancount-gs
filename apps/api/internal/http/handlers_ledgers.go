@@ -56,14 +56,8 @@ func (h *LedgerHandlers) Create(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	role, err := h.Store.TeamRole(ctx, form.TeamId, user.ID)
-	if err != nil || (role != "owner" && role != "editor") {
-		Error(c, http.StatusForbidden, "FORBIDDEN", "需要工作区 editor 及以上权限", nil)
-		return
-	}
-
 	ledgerID := uuid.NewString()
-	dataPath := filepath.Join(h.DataRoot, "teams", form.TeamId, "ledgers", ledgerID)
+	dataPath := filepath.Join(h.DataRoot, "ledgers", ledgerID)
 	startDate := ""
 	if form.StartDate != nil {
 		startDate = form.StartDate.String()
@@ -84,7 +78,6 @@ func (h *LedgerHandlers) Create(c *gin.Context) {
 	}
 	ledger, err := h.Store.CreateLedgerWithOwner(ctx, db.NewLedgerParams{
 		ID:                ledgerID,
-		TeamID:            form.TeamId,
 		Name:              strings.TrimSpace(form.Name),
 		DataPath:          dataPath,
 		OperatingCurrency: form.OperatingCurrency,
@@ -98,7 +91,7 @@ func (h *LedgerHandlers) Create(c *gin.Context) {
 		return
 	}
 	if err := h.Store.InsertAuditLog(ctx, db.AuditParams{
-		LedgerID: ledger.ID, UserID: user.ID, Actor: user.GitHubLogin, Action: "create_ledger", Object: ledger.ID,
+		LedgerID: ledger.ID, UserID: user.ID, Actor: user.Login, Action: "create_ledger", Object: ledger.ID,
 	}); err != nil {
 		slog.Warn("audit log failed", "err", err)
 	}

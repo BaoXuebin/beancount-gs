@@ -1,0 +1,7 @@
+# Historical references and generated output. Use rg -uu with a specific path.
+/legacy/
+/prototype/
+/lib/
+/apps/api/internal/http/gen/
+/apps/web/src/api/schema.d.ts
+/apps/web/pnpm-lock.yaml

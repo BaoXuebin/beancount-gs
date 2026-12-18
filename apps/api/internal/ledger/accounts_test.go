@@ -20,17 +20,13 @@ func TestOpenAccountAndList(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	user, err := store.UpsertGitHubUser(ctx, "1", "alice", "", "Alice")
-	if err != nil {
-		t.Fatal(err)
-	}
-	team, err := store.CreateTeamWithOwner(ctx, uuid.NewString(), "家庭", user.ID)
+	user, err := store.UpsertUser(ctx, "1", "alice", "", "Alice")
 	if err != nil {
 		t.Fatal(err)
 	}
 	dataPath := filepath.Join(t.TempDir(), "ledger")
 	ledgerRow, err := store.CreateLedgerWithOwner(ctx, db.NewLedgerParams{
-		ID: uuid.NewString(), TeamID: team.ID, Name: "家庭账本",
+		ID: uuid.NewString(), Name: "家庭账本",
 		DataPath: dataPath, OperatingCurrency: "CNY",
 	}, user.ID)
 	if err != nil {
@@ -103,17 +99,13 @@ func TestBatchOpenAccounts(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	user, err := store.UpsertGitHubUser(ctx, "2", "bob", "", "Bob")
-	if err != nil {
-		t.Fatal(err)
-	}
-	team, err := store.CreateTeamWithOwner(ctx, uuid.NewString(), "test", user.ID)
+	user, err := store.UpsertUser(ctx, "2", "bob", "", "Bob")
 	if err != nil {
 		t.Fatal(err)
 	}
 	dataPath := filepath.Join(t.TempDir(), "ledger")
 	ledgerRow, err := store.CreateLedgerWithOwner(ctx, db.NewLedgerParams{
-		ID: uuid.NewString(), TeamID: team.ID, Name: "test", DataPath: dataPath, OperatingCurrency: "CNY",
+		ID: uuid.NewString(), Name: "test", DataPath: dataPath, OperatingCurrency: "CNY",
 	}, user.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -180,17 +172,13 @@ func TestReopenAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	user, err := store.UpsertGitHubUser(ctx, "3", "carol", "", "Carol")
-	if err != nil {
-		t.Fatal(err)
-	}
-	team, err := store.CreateTeamWithOwner(ctx, uuid.NewString(), "test", user.ID)
+	user, err := store.UpsertUser(ctx, "3", "carol", "", "Carol")
 	if err != nil {
 		t.Fatal(err)
 	}
 	dataPath := filepath.Join(t.TempDir(), "ledger")
 	ledgerRow, err := store.CreateLedgerWithOwner(ctx, db.NewLedgerParams{
-		ID: uuid.NewString(), TeamID: team.ID, Name: "test", DataPath: dataPath, OperatingCurrency: "CNY",
+		ID: uuid.NewString(), Name: "test", DataPath: dataPath, OperatingCurrency: "CNY",
 	}, user.ID)
 	if err != nil {
 		t.Fatal(err)

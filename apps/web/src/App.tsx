@@ -23,7 +23,6 @@ import { TemplatesPage } from '@/pages/TemplatesPage'
 import { TransactionDetailPage } from '@/pages/TransactionDetailPage'
 import { TransactionEditPage } from '@/pages/TransactionEditPage'
 import { TransactionsPage } from '@/pages/TransactionsPage'
-import { WorkspacesPage } from '@/pages/WorkspacesPage'
 import { IntegrationsPage } from '@/pages/IntegrationsPage'
 
 function AppLayout() {
@@ -41,7 +40,7 @@ function FullScreenLoader() {
 function HomeRedirect() {
   const { loading, loggedIn } = useAuth()
   if (loading) return <FullScreenLoader />
-  return <Navigate to={loggedIn ? '/workspaces' : '/login'} replace />
+  return loggedIn ? <LedgersPage autoOpen /> : <Navigate to="/login" replace />
 }
 
 function RequireAuth() {
@@ -60,7 +59,6 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route element={<RequireAuth />}>
             <Route element={<AppLayout />}>
-              <Route path="/workspaces" element={<WorkspacesPage />} />
               <Route path="/ledgers" element={<LedgersPage />} />
             </Route>
             <Route path="/ledgers/:ledgerId" element={<Navigate to="dashboard" replace />} />

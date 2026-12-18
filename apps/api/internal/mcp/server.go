@@ -25,7 +25,7 @@ type Server struct {
 
 func New(store *db.Store, service *ledger.Service, dataRoot string) *Server {
 	s := &Server{Store: store, Service: service, DataRoot: dataRoot}
-	ms := mcpserver.NewMCPServer("beancount-gs", "2.0.0")
+	ms := mcpserver.NewMCPServer("beanly", "2.0.0")
 
 	ms.AddTool(mcp.NewTool("list_ledgers", mcp.WithDescription("列出当前 API Key 用户可访问的账本")),
 		s.mcpHandler(s.listLedgers, "read"))
@@ -212,7 +212,7 @@ func (s *Server) createTransaction(ctx context.Context, args map[string]any) (an
 	if err != nil {
 		return nil, err
 	}
-	created, err := s.Service.Create(ctx, l, txn, l.Revision, ledger.Actor{UserID: user.ID, Login: user.GitHubLogin})
+	created, err := s.Service.Create(ctx, l, txn, l.Revision, ledger.Actor{UserID: user.ID, Login: user.Login})
 	if err != nil {
 		return nil, err
 	}
@@ -229,7 +229,7 @@ func (s *Server) updateTransaction(ctx context.Context, args map[string]any) (an
 		return nil, err
 	}
 	updated, err := s.Service.Update(ctx, l, strArg(args, "transaction_id"), txn, l.Revision,
-		ledger.Actor{UserID: user.ID, Login: user.GitHubLogin})
+		ledger.Actor{UserID: user.ID, Login: user.Login})
 	if err != nil {
 		return nil, err
 	}
@@ -242,7 +242,7 @@ func (s *Server) deleteTransaction(ctx context.Context, args map[string]any) (an
 		return nil, err
 	}
 	if err := s.Service.Delete(ctx, l, strArg(args, "transaction_id"), l.Revision,
-		ledger.Actor{UserID: user.ID, Login: user.GitHubLogin}); err != nil {
+		ledger.Actor{UserID: user.ID, Login: user.Login}); err != nil {
 		return nil, err
 	}
 	return map[string]bool{"deleted": true}, nil
@@ -264,7 +264,7 @@ func (s *Server) writeSourceFile(ctx context.Context, args map[string]any) (any,
 		return nil, err
 	}
 	if err := s.Store.InsertAuditLog(ctx, db.AuditParams{
-		LedgerID: l.ID, UserID: user.ID, Actor: "mcp:" + user.GitHubLogin,
+		LedgerID: l.ID, UserID: user.ID, Actor: "mcp:" + user.Login,
 		Action: "write_source_file", Object: strArg(args, "path"),
 	}); err != nil {
 		return nil, err
