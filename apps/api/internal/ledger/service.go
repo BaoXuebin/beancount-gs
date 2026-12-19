@@ -61,7 +61,11 @@ func (s *Service) Get(ctx context.Context, l db.Ledger, id string) (*Transaction
 func (s *Service) Create(ctx context.Context, l db.Ledger, t Transaction, expectedRevision int64, actor Actor) (*Transaction, error) {
 	unlock := s.lockLedger(l.ID)
 	defer unlock()
-	if err := Validate(t); err != nil {
+	book, err := readBook(l.DataPath)
+	if err != nil {
+		return nil, err
+	}
+	if err := book.check(t); err != nil {
 		return nil, err
 	}
 	monthStr := t.Date[:7]
@@ -93,6 +97,7 @@ func (s *Service) Create(ctx context.Context, l db.Ledger, t Transaction, expect
 
 	created := t
 	created.ID = s.findTransactionID(ctx, l, t)
+	s.learn(ctx, l, actor, "", created)
 	return &created, nil
 }
 
@@ -100,7 +105,11 @@ func (s *Service) Create(ctx context.Context, l db.Ledger, t Transaction, expect
 func (s *Service) Update(ctx context.Context, l db.Ledger, id string, t Transaction, expectedRevision int64, actor Actor) (*Transaction, error) {
 	unlock := s.lockLedger(l.ID)
 	defer unlock()
-	if err := Validate(t); err != nil {
+	book, err := readBook(l.DataPath)
+	if err != nil {
+		return nil, err
+	}
+	if err := book.check(t); err != nil {
 		return nil, err
 	}
 	old, err := s.Get(ctx, l, id)
@@ -147,6 +156,7 @@ func (s *Service) Update(ctx context.Context, l db.Ledger, id string, t Transact
 	}
 	created := t
 	created.ID = s.findTransactionID(ctx, l, t)
+	s.learn(ctx, l, actor, id, created)
 	return &created, nil
 }
 
@@ -171,6 +181,7 @@ func (s *Service) Delete(ctx context.Context, l db.Ledger, id string, expectedRe
 	if err := repository.ReplaceLinesByNormalizedMatch(oldFile, splitTextLines(oldText), nil); err != nil {
 		return fmt.Errorf("remove transaction: %w", err)
 	}
+	s.learn(ctx, l, actor, id, Transaction{})
 	return s.audit(ctx, l, actor, "delete_transaction", id)
 }
 
@@ -200,6 +211,7 @@ func (s *Service) UpdateRawText(ctx context.Context, l db.Ledger, id, raw string
 	if err := repository.ReplaceLinesByNormalizedMatch(oldFile, splitTextLines(oldText), newLines); err != nil {
 		return fmt.Errorf("replace raw text: %w", err)
 	}
+	s.learn(ctx, l, actor, id, Transaction{})
 	return s.audit(ctx, l, actor, "update_raw_text", id)
 }
 
@@ -236,7 +248,6 @@ func splitTextLines(s string) []string {
 	}
 	return lines
 }
-
 
 // findTransactionID 通过日期与收款方/描述回查新交易的 id（bean-query 生成）。
 func (s *Service) findTransactionID(ctx context.Context, l db.Ledger, t Transaction) string {

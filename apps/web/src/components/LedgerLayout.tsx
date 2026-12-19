@@ -9,6 +9,7 @@ import type { Ledger } from '@/api/types'
 import { cn } from '@/lib/utils'
 import { SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from '@/components/ui/sidebar'
 import { Skeleton } from '@/components/ui/skeleton'
+import { MoreMenu } from './MoreMenu'
 import { UserMenu } from './UserMenu'
 import { ChatSidebar } from './ChatSidebar'
 import { DraftPanel } from './DraftPanel'
@@ -66,7 +67,7 @@ function Studio({ ledger }: { ledger: Ledger }) {
   }, [location.pathname, setOpenMobile])
 
   const tab = (active: boolean) => cn(
-    'inline-flex h-10 shrink-0 items-center gap-1.5 border-b-2 px-3 text-[13px] font-medium transition-colors',
+    'inline-flex h-10 shrink-0 items-center gap-1.5 border-b-2 px-2 sm:px-3 text-[13px] font-medium transition-colors',
     active ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground',
   )
   return (
@@ -85,7 +86,7 @@ function Studio({ ledger }: { ledger: Ledger }) {
               className="flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-accent aria-[current=page]:bg-accent">
               <PlugZap className="size-4" /> MCP <span className="hidden sm:inline">连接</span>
             </NavLink>
-            <Link to={base + '/settings'} onClick={() => setPreview(false)} aria-label="设置" className="rounded-md p-2 text-muted-foreground hover:bg-muted"><Settings className="size-4" /></Link>
+            <Link to={base + '/settings'} onClick={() => setPreview(false)} aria-label="账本设置" title="账本设置" className="rounded-md p-2 text-muted-foreground hover:bg-muted"><Settings className="size-4" /></Link>
             <UserMenu align="end" />
           </div>
         </header>
@@ -100,6 +101,7 @@ function Studio({ ledger }: { ledger: Ledger }) {
               {name}
             </NavLink>
           ))}
+          <MoreMenu ledger={ledger} preview={!!preview} tab={tab} onSelect={() => setPreview(false)} />
         </nav>
         {chat.result && !preview && <p role="status" className="bg-accent px-4 py-2 text-xs text-accent-foreground">
           成功入账 {chat.result.created} 笔{chat.result.failed.length > 0 && '，还有未完成的交易'}

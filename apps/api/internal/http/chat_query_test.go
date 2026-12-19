@@ -9,6 +9,7 @@ import (
 	"github.com/beancount-gs/api/internal/db"
 	"github.com/beancount-gs/api/internal/ledger"
 	"github.com/beancount-gs/api/internal/mcp"
+	"github.com/beancount-gs/api/internal/repository"
 	"github.com/gin-gonic/gin"
 	"net/http"
 	"net/http/httptest"
@@ -49,7 +50,7 @@ func TestStudioModelAndChat(t *testing.T) {
 		if strings.Contains(payload.Messages[1].Content, "开户") {
 			content = `{"accounts":[{"account":"Assets:Bank","currency":"CNY"},{"account":"Assets:Bank"}]}`
 			if strings.Contains(payload.Messages[1].Content, "Assets:Cash") {
-				content = `{"accounts":[{"account":"Assets:Cash"},{"account":"Assets:Bank"}]}`
+				content = `{"edits":[{"row":0,"set":{"account":"Assets:Bank"}}]}`
 			}
 		}
 		if payload.Messages[0].Content == "Return only JSON." {
@@ -57,6 +58,53 @@ func TestStudioModelAndChat(t *testing.T) {
 		}
 		if strings.Contains(payload.Messages[1].Content, "123.45") {
 			content = `{"notes":"支出 123.45"}`
+		}
+		if strings.HasPrefix(payload.Messages[0].Content, "选择一个 Beanly Skill") {
+			content = "{\"skill\":\"query\"}"
+			if strings.Contains(payload.Messages[1].Content, "开户") {
+				content = "{\"skill\":\"accounts\"}"
+			}
+		}
+		system, input := payload.Messages[0].Content, payload.Messages[1].Content
+		if strings.Contains(input, "午餐") {
+			if strings.HasPrefix(system, "选择一个 Beanly Skill") {
+				if strings.Contains(input, "ledgerAccounts") || strings.Contains(system, "query_stats") {
+					t.Error("router received skill internals")
+				}
+				content = `{"skill":"bookkeeping"}`
+			} else {
+				if !strings.Contains(input, "\"defaultPayment\":\"Assets:Wallet\"") || strings.Contains(input, "其他商家") {
+					t.Error("missing or unrelated preferences")
+				}
+				if !strings.Contains(system, "当前 Skill 为 bookkeeping") || !strings.Contains(input, "ledgerAccounts") || !strings.Contains(input, "Assets:Wallet") || strings.Contains(system, "query_stats") {
+					t.Error("wrong skill context")
+				}
+				content = `{"drafts":[{"date":"2026-02-01","postings":[{"account":"Assets:Wallet","units":{"number":"-20","currency":"CNY"}},{"account":"Expenses:Food","units":{"number":"20","currency":"CNY"}}]}]}`
+				if strings.Contains(input, "未知") {
+					content = strings.ReplaceAll(content, "Assets:Wallet", "Assets:Unknown")
+				}
+			}
+		}
+		if strings.Contains(input, "越权") {
+			content = `{"accounts":[{"account":"Assets:Bad"}],"calls":[{"tool":"query_accounts"}]}`
+		}
+		if strings.Contains(system, "当前 Skill 为 query") && (strings.Contains(input, "ledgerAccounts") || strings.Contains(input, "pendingAccounts")) {
+			t.Error("unnecessary query context")
+		}
+		if strings.Contains(input, "修改第二笔") || strings.Contains(input, "继续调整") {
+			if strings.HasPrefix(system, "选择一个 Beanly Skill") {
+				if !strings.Contains(input, `"activeSkill":"bookkeeping"`) {
+					t.Error("missing active skill")
+				}
+				content = `{"skill":"bookkeeping"}`
+			} else if strings.Contains(input, "修改第二笔") {
+				content = `{"edits":[{"row":2,"set":{"date":"2026-02-03"}}]}`
+			} else {
+				if !strings.Contains(input, `"focusRow":2`) || !strings.Contains(input, "2026-02-03") {
+					t.Error("lost edit focus or current values")
+				}
+				content = `{"edits":[{"row":2,"set":{"postings":[{"account":"wallet","units":{"number":"-30","currency":"CNY"}},{"account":"Food","units":{"number":"30","currency":"CNY"}}]}}]}`
+			}
 		}
 		fmt.Fprintf(w, `{"choices":[{"message":{"content":%q}}]}`, content)
 	}))
@@ -105,6 +153,57 @@ func TestStudioModelAndChat(t *testing.T) {
 	next := run("POST", `{"messages":[{"role":"user","content":"继续开户"}],"accounts":[{"account":"Assets:Cash"}]}`, h.Chat, 200)
 	if !strings.Contains(next, "Assets:Cash") || !strings.Contains(next, "Assets:Bank") {
 		t.Fatal(next)
+	}
+	for _, name := range []string{"Assets:Wallet", "Expenses:Food"} {
+		if err := repository.AppendAccountDirective(l.DataPath, strings.Split(name, ":")[0], "2026-01-01 open "+name+" CNY"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run("PUT", `{"learning":true,"payment":"Assets:Unknown","rules":[]}`, h.Memory, 400)
+	run("PUT", `{"learning":true,"payment":"Assets:Wallet","rules":[{"keyword":"午餐","category":"Expenses:Food"},{"keyword":"其他商家","payment":"Assets:Wallet"}]}`, h.Memory, 200)
+	if !strings.Contains(run("GET", "", h.Memory, 200), "其他商家") {
+		t.Fatal("missing rule")
+	}
+	record := run("POST", `{"messages":[{"role":"user","content":"午餐20"}]}`, h.Chat, 200)
+	if !strings.Contains(record, "Assets:Wallet") || !strings.Contains(record, "drafts") {
+		t.Fatal(record)
+	}
+	var turn struct {
+		Task   ledger.TaskState `json:"task"`
+		Drafts []map[string]any `json:"drafts"`
+	}
+	if err := json.Unmarshal([]byte(record), &turn); err != nil {
+		t.Fatal(err)
+	}
+	firstID := turn.Drafts[0]["id"]
+	turn.Drafts = append(turn.Drafts, map[string]any{"id": "second", "date": "2026-02-01", "tags": []string{"Manual"}, "postings": turn.Drafts[0]["postings"]})
+	for _, question := range []string{"修改第二笔", "继续调整"} {
+		body, err := json.Marshal(gin.H{"messages": []gin.H{{"role": "user", "content": question}}, "task": turn.Task, "drafts": turn.Drafts})
+		if err != nil {
+			t.Fatal(err)
+		}
+		reply := run("POST", string(body), h.Chat, 200)
+		turn.Drafts = nil
+		if err := json.Unmarshal([]byte(reply), &turn); err != nil || len(turn.Drafts) != 2 || turn.Drafts[0]["id"] != firstID || turn.Drafts[1]["id"] != "second" || turn.Drafts[1]["date"] != "2026-02-03" || !strings.Contains(reply, "Manual") || turn.Task.Focus != "second" {
+			t.Fatal(reply)
+		}
+		if question == "继续调整" && (!strings.Contains(reply, "-30") || !strings.Contains(reply, "-20") || strings.Count(reply, "Assets:Wallet") != 2) {
+			t.Fatal(reply)
+		}
+	}
+	invalid := run("POST", `{"messages":[{"role":"user","content":"/bookkeeping 未知午餐"}]}`, h.Chat, 200)
+	if strings.Contains(invalid, "drafts") || !strings.Contains(invalid, "不存在") {
+		t.Fatal(invalid)
+	}
+	mixed := run("POST", `{"messages":[{"role":"user","content":"/query 越权"}]}`, h.Chat, 200)
+	if strings.Contains(mixed, "accounts") || strings.Contains(mixed, "panels") || !strings.Contains(mixed, "未执行") {
+		t.Fatal(mixed)
+	}
+	if _, _, err := svc.AiRecord(ctx, l, "午餐20", u.ID); err != nil {
+		t.Fatal(err)
+	}
+	if rows, _, err := svc.AiAccounts(ctx, l, "开户", u.ID); err != nil || len(rows) != 1 {
+		t.Fatalf("legacy accounts: %v %v", rows, err)
 	}
 	current, err := store.GetLedgerForUser(ctx, l.ID, u.ID)
 	if err != nil || current.Revision != l.Revision {

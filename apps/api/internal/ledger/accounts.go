@@ -118,6 +118,9 @@ func (s *Service) GetAccount(ctx context.Context, l db.Ledger, name string) (*Ac
 func (s *Service) OpenAccount(ctx context.Context, l db.Ledger, form OpenAccount, expectedRevision int64, actor Actor) (*Account, error) {
 	unlock := s.lockLedger(l.ID)
 	defer unlock()
+	if !validCurrencies(form.Currency) {
+		return nil, errors.New("币种代码无效")
+	}
 	if err := validateAccountName(form.Account); err != nil {
 		return nil, err
 	}
@@ -184,6 +187,9 @@ func (s *Service) BatchOpenAccounts(ctx context.Context, l db.Ledger, forms []Op
 		form.Account = strings.TrimSpace(form.Account)
 		if form.OpenedOn == "" {
 			form.OpenedOn = time.Now().Format("2006-01-02")
+		}
+		if !validCurrencies(form.Currency) {
+			return BatchOpenResult{}, errors.New("币种代码无效")
 		}
 		if err := validateAccountName(form.Account); err != nil {
 			return BatchOpenResult{}, err
@@ -419,6 +425,11 @@ func validateAccountName(account string) error {
 	nodes := strings.Split(account, ":")
 	if len(nodes) < 2 {
 		return errors.New("account must contain at least two segments, e.g. Assets:Cash")
+	}
+	for i, node := range nodes[1:] {
+		if !component.MatchString(node) && !(i > 0 && legacyLabel.MatchString(node)) {
+			return errors.New("账户分段须以大写字母或数字开头，仅包含字母、数字和连字符")
+		}
 	}
 	valid := false
 	for _, t := range accountTypes {

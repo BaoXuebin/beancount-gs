@@ -273,11 +273,11 @@ func (s *Server) writeSourceFile(ctx context.Context, args map[string]any) (any,
 }
 
 func (s *Server) aiRecord(ctx context.Context, args map[string]any) (any, error) {
-	l, _, err := s.requireLedger(ctx, strArg(args, "ledger_id"), false)
+	l, user, err := s.requireLedger(ctx, strArg(args, "ledger_id"), false)
 	if err != nil {
 		return nil, err
 	}
-	txn, notes, err := s.Service.AiRecord(ctx, l, strArg(args, "text"))
+	txn, notes, err := s.Service.AiRecord(ctx, l, strArg(args, "text"), user.ID)
 	if err != nil {
 		return nil, err
 	}

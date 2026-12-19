@@ -147,6 +147,25 @@ var migrations = []string{
 	CREATE UNIQUE INDEX one_admin ON users(is_admin) WHERE is_admin=1;
 	CREATE UNIQUE INDEX local_login ON users(github_login) WHERE password_hash IS NOT NULL;`,
 	`CREATE TABLE ai_settings (id INTEGER PRIMARY KEY CHECK(id=1), provider TEXT, model TEXT, base_url TEXT, api_key TEXT);`,
+	`CREATE TABLE agent_preferences (
+ ledger_id TEXT NOT NULL, user_id TEXT NOT NULL, learning INTEGER NOT NULL, payment TEXT NOT NULL, rules TEXT NOT NULL,
+ PRIMARY KEY(ledger_id,user_id),
+ FOREIGN KEY(ledger_id,user_id) REFERENCES ledger_members(ledger_id,user_id) ON DELETE CASCADE
+ );
+ CREATE TABLE agent_examples (
+ seq INTEGER PRIMARY KEY, ledger_id TEXT NOT NULL, user_id TEXT NOT NULL, txn TEXT NOT NULL,
+ currency TEXT NOT NULL, payment TEXT NOT NULL, category TEXT NOT NULL, merchant TEXT NOT NULL, habit TEXT NOT NULL,
+ FOREIGN KEY(ledger_id,user_id) REFERENCES ledger_members(ledger_id,user_id) ON DELETE CASCADE
+ );
+ CREATE INDEX agent_recent ON agent_examples(ledger_id,user_id,seq);
+ CREATE INDEX agent_txn ON agent_examples(ledger_id,txn);`,
+	`CREATE TABLE skill_packages (
+ id TEXT PRIMARY KEY, document TEXT NOT NULL
+ );
+ CREATE TABLE ledger_skills (
+ ledger_id TEXT NOT NULL REFERENCES ledgers(id) ON DELETE CASCADE,
+ skill TEXT NOT NULL, enabled INTEGER NOT NULL, PRIMARY KEY(ledger_id,skill)
+ );`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

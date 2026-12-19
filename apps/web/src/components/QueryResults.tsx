@@ -1,7 +1,7 @@
 import type { QueryPanel } from './useLedgerChat'
 
 const labels: Record<string,string> = {
-  query_accounts: '账户余额', query_transactions: '交易流水',
+  allocation: '直线法折旧计划', query_accounts: '账户余额', query_transactions: '交易流水',
   total: '收支汇总', trend: '变化趋势', payee: '按商家统计',
   Income: '收入', Expenses: '支出', Assets: '资产变动', Liabilities: '负债变动', Equity: '权益变动',
 }
@@ -16,13 +16,13 @@ function Results({ panel, currency }: { panel:QueryPanel; currency:string }) {
   const income = -Number(values.Income || 0)
   const expenses = Number(values.Expenses || 0)
   const maximum = Math.max(1,...rows.map(row => Math.abs(Number(row[1])) || 0))
-  const headers = stats ? [kind === 'trend' ? '时间' : kind === 'payee' ? '商家' : '科目', currency] :
+  const headers = tool === 'allocation' ? ['期末日期','本期折旧','累计折旧','期末净值'] : stats ? [kind === 'trend' ? '时间' : kind === 'payee' ? '商家' : '科目', currency] :
     tool === 'query_accounts' ? ['账户','状态','市值 · ' + currency] : ['日期','交易','分录']
   return <section className="min-w-0 overflow-hidden rounded-xl border bg-card">
     <header className="flex flex-wrap items-center gap-2 border-b px-4 py-3 text-sm">
       <strong>{labels[kind]}</strong>
       <span className="text-xs text-muted-foreground">{Object.entries(args || {}).filter(([key])=>key !== 'kind').map(([,value])=>value).join(' · ')}</span>
-      <code className="ml-auto text-xs text-primary">MCP · {tool}</code>
+      <code className="ml-auto text-xs text-primary">{tool === 'allocation' ? '直线法 · 按月' : 'MCP · ' + tool}</code>
     </header>
     {summary && <div className="grid grid-cols-3 gap-2 border-b bg-accent/50 p-3">
       {[['收入',income],['支出',expenses],['结余',income-expenses]].map(([label,value])=>

@@ -38,14 +38,14 @@ func ReadAccountFiles(dataPath string) ([]AccountDirective, error) {
 			if line == "" || strings.HasPrefix(line, ";") {
 				continue
 			}
-			fields := strings.Fields(line)
+			fields := strings.Fields(strings.SplitN(line, ";", 2)[0])
 			if len(fields) < 3 || (fields[1] != "open" && fields[1] != "close") {
 				continue
 			}
 			d := AccountDirective{Date: fields[0], Kind: fields[1], Account: fields[2]}
 			if fields[1] == "open" {
 				if len(fields) >= 4 {
-					d.Currency = fields[3]
+					d.Currency = strings.SplitN(strings.Join(fields[3:], ""), "\"", 2)[0]
 				}
 				if len(fields) > 4 {
 					for _, f := range fields[4:] {

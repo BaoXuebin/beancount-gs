@@ -2,7 +2,9 @@ package mcp
 
 import (
 	"context"
+	"github.com/beancount-gs/api/internal/repository"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/beancount-gs/api/internal/beancount"
@@ -63,6 +65,12 @@ func TestListLedgersTool(t *testing.T) {
 
 func TestCreateTransactionTool(t *testing.T) {
 	s, user, ledgerRow := setup(t)
+	for _, name := range []string{"Expenses:Food", "Assets:Cash"} {
+		if err := repository.AppendAccountDirective(ledgerRow.DataPath, strings.Split(name, ":")[0], "2026-01-01 open "+name+" CNY"); err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	ctx := WithAuthUser(context.Background(), user, "read-write")
 	args := map[string]any{
 		"ledger_id": ledgerRow.ID,

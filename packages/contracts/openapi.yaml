@@ -1047,6 +1047,94 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AiRecordBatchResult" }
+  /ledgers/{ledger_id}/skills:
+    parameters:
+      - { $ref: "#/components/parameters/LedgerId" }
+    get:
+      tags: [ai]
+      summary: 查看账本技能和可管理权限
+      responses:
+        "200":
+          description: 当前技能目录
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SkillCatalog" }
+    post:
+      tags: [ai]
+      summary: 管理员安装实例级 ZIP 插件
+      requestBody:
+        required: true
+        content:
+          application/zip:
+            schema: { type: string, format: binary }
+      responses:
+        "204": { description: 已安装，默认关闭 }
+  /ledgers/{ledger_id}/skills/depreciation.zip:
+    parameters:
+      - { $ref: "#/components/parameters/LedgerId" }
+    get:
+      tags: [ai]
+      summary: 下载官方直线法折旧插件
+      responses:
+        "200":
+          description: 官方 ZIP
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+  /ledgers/{ledger_id}/skills/{skill_id}:
+    parameters:
+      - { $ref: "#/components/parameters/LedgerId" }
+      - { name: skill_id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [ai]
+      summary: 账本所有者启停技能
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        "204": { description: 已更新 }
+    delete:
+      tags: [ai]
+      summary: 管理员从所有账本卸载插件
+      responses:
+        "204": { description: 已卸载 }
+  /ledgers/{ledger_id}/ai/memory:
+    parameters:
+      - { $ref: "#/components/parameters/LedgerId" }
+    get:
+      tags: [ai]
+      summary: 查看当前成员在本账本中的记账偏好
+      responses:
+        "200":
+          description: 个人偏好与自动学习结果
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentMemory" }
+    put:
+      tags: [ai]
+      summary: 更新个人记账偏好，可同时清除自动学习记录
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/MemoryPreferences"
+                - type: object
+                  properties:
+                    clear_learned: { type: boolean }
+      responses:
+        "200":
+          description: 更新后的记忆
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentMemory" }
   /ledgers/{ledger_id}/ai/record/chat:
     post:
       tags: [ai]
@@ -1577,9 +1665,88 @@ components:
         date: { type: string }
         amount: { type: string }
         operating_currency: { type: string }
+    MemoryRule:
+      type: object
+      required: [keyword, payment, category]
+      properties:
+        keyword: { type: string, maxLength: 48 }
+        payment: { type: string }
+        category: { type: string }
+    MemoryPreferences:
+      type: object
+      required: [learning, payment, rules]
+      properties:
+        learning: { type: boolean }
+        payment: { type: string }
+        rules:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/MemoryRule" }
+    AgentMemory:
+      allOf:
+        - $ref: "#/components/schemas/MemoryPreferences"
+        - type: object
+          required: [learned, accounts]
+          properties:
+            accounts: { type: array, items: { type: string } }
+            learned:
+              type: array
+              items:
+                allOf:
+                  - $ref: "#/components/schemas/MemoryRule"
+                  - type: object
+                    required: [kind, currency, count]
+                    properties:
+                      kind: { type: string, enum: [payment, merchant, habit] }
+                      currency: { type: string }
+                      count: { type: integer }
+    SkillCatalog:
+      type: object
+      required: [admin, owner, items]
+      properties:
+        admin: { type: boolean }
+        owner: { type: boolean }
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, version, description, output, tools, source, enabled]
+            properties:
+              id: { type: string }
+              version: { type: string }
+              description: { type: string }
+              output: { type: string, enum: [drafts, accounts, calls, allocation] }
+              tools: { type: array, items: { type: string } }
+              source: { type: string, enum: [builtin, local, installed, official] }
+              enabled: { type: boolean }
+    AgentTask:
+      type: object
+      description: Current Studio conversation hints. Never grants ledger access or executes actions.
+      properties:
+        allocation:
+          type: object
+          additionalProperties: true
+        active: { type: string }
+        focus: { type: string }
+        account: { type: string }
+        waiting:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+        query:
+          type: array
+          maxItems: 6
+          items:
+            type: object
+            required: [tool, args]
+            properties:
+              tool: { type: string }
+              args: { type: object, nullable: true, additionalProperties: { type: string } }
     AiChatResult:
       type: object
       properties:
+        task: { $ref: "#/components/schemas/AgentTask" }
         accounts: { $ref: "#/components/schemas/AiAccountsResult/properties/accounts" }
         drafts: { $ref: "#/components/schemas/AiRecordBatchResult/properties/drafts" }
         notes: { type: string }
@@ -1597,6 +1764,7 @@ components:
       type: object
       required: [messages]
       properties:
+        task: { $ref: "#/components/schemas/AgentTask" }
         accounts: { $ref: "#/components/schemas/AiAccountsResult/properties/accounts" }
         messages:
           type: array

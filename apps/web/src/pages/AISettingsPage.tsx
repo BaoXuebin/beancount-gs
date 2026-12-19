@@ -85,7 +85,7 @@ export function AISettingsPage() {
   }
 
   return <div className="max-w-2xl space-y-4">
-    <h1 className="text-base font-semibold">AI 模型设置</h1>
+    <h1 className="text-base font-semibold">全局 AI 模型设置</h1>
     <p className="text-sm text-muted-foreground">所有账本共用此模型。对话、待确认草稿和查询结果可能发送到所选服务。使用本地模型可让数据留在自托管环境。</p>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {form && !form.admin && <p className="text-sm">{form.enabled ? form.provider+' · '+form.model : '尚未配置模型'} · 请联系管理员修改</p>}

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -21,18 +21,16 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { ApiError, request } from '@/api/client'
+import { request } from '@/api/client'
 import { useFetch } from '@/api/useFetch'
 import type { Ledger, Membership } from '@/api/types'
 import { LoadingHint } from '@/components/LoadingHint'
 
 export function SettingsPage() {
   const { ledgerId = '' } = useParams()
-  const navigate = useNavigate()
   const ledger = useFetch<Ledger>(`/ledgers/${ledgerId}`)
   const members = useFetch<Membership[]>(`/ledgers/${ledgerId}/members`)
   const [memberOpen, setMemberOpen] = useState(false)
-  const [deleteOpen, setDeleteOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -73,25 +71,6 @@ export function SettingsPage() {
     }
   }
 
-  const removeLedger = async () => {
-    setBusy(true)
-    setError(null)
-    try {
-      const rev = await request<{ revision: number }>(`/ledgers/${ledgerId}/revision`)
-      await request(`/ledgers/${ledgerId}`, { method: 'DELETE', revision: rev.revision })
-      navigate('/ledgers')
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 404) {
-        setError('删除账本接口尚未实现（OpenAPI 已定义），无法删除')
-      } else {
-        setError(err instanceof Error ? err.message : String(err))
-      }
-      setDeleteOpen(false)
-    } finally {
-      setBusy(false)
-    }
-  }
-
   const l = ledger.data
 
   return (
@@ -99,8 +78,8 @@ export function SettingsPage() {
       {ledger.loading && <LoadingHint className="mb-2" />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">设置</h1>
-          <p className="mt-1 text-sm text-muted-foreground">账本「{l?.name ?? '…'}」 · 我的角色 {l?.role}</p>
+          <h1 className="text-xl font-semibold">账本设置</h1>
+          <p className="mt-1 text-sm text-muted-foreground">账本「{l?.name ?? '…'}」 · 我的角色 {l?.role === 'owner' ? '所有者' : l?.role === 'editor' ? '编辑者' : '只读成员'}</p>
         </div>
       </div>
 
@@ -111,17 +90,9 @@ export function SettingsPage() {
       {ledger.error && <p className="mt-6 text-sm text-destructive">加载失败：{ledger.error}</p>}
       {l && (
         <>
-          <nav aria-label="账本工具" className="mt-5 flex flex-wrap gap-2">
-            {[
-              ['currencies', '货币'], ['account-types', '账户类型'],
-              ['templates', '交易模板'], ['source', '源文件'], ['events', '事件'],
-            ].map(([path, label]) => (
-              <Link key={path} to={'/ledgers/' + ledgerId + '/' + path} className={buttonVariants({ variant: 'outline' })}>{label}</Link>
-            ))}
-          </nav>
           <Card className="mt-6">
             <CardHeader>
-              <CardTitle className="text-base">账本设置</CardTitle>
+              <CardTitle className="text-base">基本信息</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2">
               <div>
@@ -208,74 +179,6 @@ export function SettingsPage() {
             </CardContent>
           </Card>
 
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">备份与导出</CardTitle>
-                <CardDescription>写前快照自动备份到 bak/；账本文件即资产，可随时带走</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Link
-                  to={`/ledgers/${ledgerId}/settings/export`}
-                  className={buttonVariants({ variant: 'outline', size: 'sm' })}
-                >
-                  导出与备份管理
-                </Link>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">AI 与集成</CardTitle>
-                <CardDescription>配置全局模型，MCP / API 让 Agent 接入账本</CardDescription>
-              </CardHeader>
-              <CardContent className="flex gap-2">
-                <Link
-                  to={`/ledgers/${ledgerId}/settings/ai`}
-                  className={buttonVariants({ variant: 'outline', size: 'sm' })}
-                >
-                  AI 设置
-                </Link>
-                <Link
-                  to={`/ledgers/${ledgerId}/settings/integrations`}
-                  className={buttonVariants({ variant: 'outline', size: 'sm' })}
-                >
-                  MCP 与 API
-                </Link>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">审计</CardTitle>
-                <CardDescription>谁在何时对账本做了什么操作，仅 owner 可见</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Link
-                  to={`/ledgers/${ledgerId}/settings/audit`}
-                  className={buttonVariants({ variant: 'outline', size: 'sm' })}
-                >
-                  打开审计日志
-                </Link>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">危险区</CardTitle>
-                <CardDescription>删除账本需二次确认，仅 owner 可执行</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <button
-                  type="button"
-                  className={buttonVariants({ variant: 'destructive', size: 'sm' })}
-                  onClick={() => {
-                    setError(null)
-                    setDeleteOpen(true)
-                  }}
-                >
-                  删除账本
-                </button>
-              </CardContent>
-            </Card>
-          </div>
         </>
       )}
 
@@ -319,33 +222,6 @@ export function SettingsPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={deleteOpen} onOpenChange={(o) => !o && setDeleteOpen(false)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>删除账本</DialogTitle>
-            <DialogDescription>
-              此操作不可恢复，将删除账本文件与元数据。确认继续？
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <button
-              type="button"
-              className={buttonVariants({ variant: 'outline' })}
-              onClick={() => setDeleteOpen(false)}
-            >
-              取消
-            </button>
-            <button
-              type="button"
-              className={buttonVariants({ variant: 'destructive' })}
-              disabled={busy}
-              onClick={removeLedger}
-            >
-              {busy ? '删除中…' : '确认删除'}
-            </button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }

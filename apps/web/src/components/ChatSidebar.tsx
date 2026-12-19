@@ -5,6 +5,7 @@ import { Sidebar, SidebarHeader, SidebarContent, SidebarFooter, SidebarTrigger }
 import type { FetchState } from '@/api/useFetch'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { MemoryDialog } from './MemoryDialog'
 import type { LedgerChat } from './useLedgerChat'
 
 const examples = [
@@ -42,7 +43,7 @@ export function ChatSidebar({ chat, ledgerId, preview, model }: {
         </div>
       </SidebarHeader>
       <SidebarContent className="gap-4 p-4 text-[13px] leading-relaxed" role="log" aria-label="账本对话">
-        <div className="flex items-center gap-2 font-semibold"><Sparkles className="size-4 text-primary" />豆记助手{ready && <Link className="ml-auto text-xs font-normal text-primary" to={'/ledgers/' + ledgerId + '/settings/ai'}>模型设置</Link>}</div>
+        <div className="flex items-center gap-2 font-semibold"><Sparkles className="size-4 text-primary" />豆记助手<div className="ml-auto flex items-center gap-3 text-xs font-normal text-primary"><MemoryDialog ledgerId={ledgerId} disabled={busy || creating} /></div></div>
         {!ready && (
           <section role="status" className="space-y-3 rounded-xl border bg-card p-4">
             {model.loading ? <p>正在检查模型配置…</p> : model.error ? (

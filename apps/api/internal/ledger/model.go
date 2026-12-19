@@ -4,6 +4,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/beancount-gs/api/internal/agent"
 	"github.com/beancount-gs/api/internal/ai"
 	"github.com/beancount-gs/api/internal/beancount"
 	"github.com/beancount-gs/api/internal/db"
@@ -61,6 +62,7 @@ type Service struct {
 	Store  *db.Store
 	Engine beancount.QueryEngine
 	AI     *ai.Client
+	Skills *agent.Registry
 	Now    func() time.Time
 	FX     FXProvider // 汇率拉取（测试可注入；nil 时用默认公开接口）
 	locks  sync.Map   // ledgerID -> *sync.Mutex，串行化同一账本的文件写入

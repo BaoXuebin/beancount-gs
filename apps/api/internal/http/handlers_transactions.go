@@ -174,7 +174,7 @@ func (h *TransactionHandlers) writeCreateError(c *gin.Context, l db.Ledger, err 
 		Error(c, http.StatusNotFound, "NOT_FOUND", "交易不存在", nil)
 	case errors.Is(err, ledger.ErrNotBalanced):
 		Error(c, http.StatusUnprocessableEntity, "UNBALANCED", "交易借贷不平衡", nil)
-	case errors.Is(err, ledger.ErrInvalidDate), errors.Is(err, ledger.ErrNoPostings):
+	case errors.Is(err, ledger.ErrPosting), errors.Is(err, ledger.ErrInvalidDate), errors.Is(err, ledger.ErrNoPostings):
 		Error(c, http.StatusUnprocessableEntity, "VALIDATION", err.Error(), nil)
 	default:
 		slog.Error("transaction write failed", "err", err)

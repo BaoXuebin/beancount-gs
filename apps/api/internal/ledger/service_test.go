@@ -3,6 +3,7 @@ package ledger
 import (
 	"context"
 	"errors"
+	"github.com/beancount-gs/api/internal/repository"
 	"os"
 	"path/filepath"
 	"strings"
@@ -118,10 +119,10 @@ func TestBuildBeanText(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(text, " @ 7.19 CNY") {
+	if !strings.Contains(text, " @ 7.185 CNY") {
 		t.Errorf("price not rendered:\n%s", text)
 	}
-	if len(prices) != 1 || !strings.Contains(prices[0], "2026-08-02 price USD 7.19 CNY") {
+	if len(prices) != 1 || !strings.Contains(prices[0], "2026-08-02 price USD 7.185 CNY") {
 		t.Fatalf("price lines unexpected: %v", prices)
 	}
 }
@@ -147,6 +148,7 @@ func TestCreateWritesMonthFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	seedPostingAccounts(t, ledgerRow)
 	svc := &Service{
 		Store: store,
 		Engine: &fakeEngine{rows: []beancount.Row{
@@ -199,6 +201,7 @@ func TestStaleRevisionFails(t *testing.T) {
 		ID: uuid.NewString(), Name: "账本",
 		DataPath: filepath.Join(t.TempDir(), "ledger"), OperatingCurrency: "CNY",
 	}, user.ID)
+	seedPostingAccounts(t, ledgerRow)
 	svc := &Service{Store: store, Engine: &fakeEngine{}, Now: time.Now}
 	txn := Transaction{
 		Date: "2026-08-02",
@@ -249,6 +252,7 @@ func TestUpdateAndDelete(t *testing.T) {
 			"cost_number": "", "cost_currency": "", "cost_date": "", "price": ""},
 	}
 	engine := &fakeEngine{rows: rows}
+	seedPostingAccounts(t, ledgerRow)
 	svc := &Service{Store: store, Engine: engine, Now: time.Now}
 	created, err := svc.Create(ctx, ledgerRow, txn1, 0, actor)
 	if err != nil {
@@ -310,5 +314,47 @@ func TestUpdateAndDelete(t *testing.T) {
 	got, err := store.GetLedger(ctx, ledgerRow.ID)
 	if err != nil || got.Revision != 3 {
 		t.Fatalf("revision should be 3: %v %+v", err, got)
+	}
+}
+
+func seedPostingAccounts(t *testing.T, ledgerRow db.Ledger) {
+	t.Helper()
+	for _, name := range []string{"Expenses:Food", "Assets:Cash"} {
+		if err := repository.AppendAccountDirective(ledgerRow.DataPath, strings.Split(name, ":")[0], "2026-01-01 open "+name+" CNY"); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestPostingRules(t *testing.T) {
+	l := db.Ledger{DataPath: t.TempDir()}
+	seedPostingAccounts(t, l)
+	if err := repository.AppendAccountDirective(l.DataPath, "Assets", "2026-06-01 close Assets:Cash"); err != nil {
+		t.Fatal(err)
+	}
+	book, err := readBook(l.DataPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		date, account, currency, amount string
+		want                            error
+	}{
+		{"2026-06-01", "Assets:Cash", "CNY", "-1", nil},
+		{"2026-06-02", "Assets:Cash", "CNY", "-1", ErrPosting},
+		{"2025-12-31", "Assets:Cash", "CNY", "-1", ErrPosting},
+		{"2026-05-01", "Assets:Missing", "CNY", "-1", ErrPosting},
+		{"2026-05-01", "Assets:Cash", "USD", "-1", ErrPosting},
+		{"2026-05-01", "Assets:Cash", "CNY", "-0.99", ErrNotBalanced},
+		{"2026-05-01", "Assets:Cash", "CNY", "1e4", ErrPosting},
+	} {
+		tx := Transaction{Date: tt.date, Postings: []Posting{{Account: "Expenses:Food", Units: &Amount{"1", tt.currency}}, {Account: tt.account, Units: &Amount{tt.amount, tt.currency}}}}
+		if got := book.check(tx); !errors.Is(got, tt.want) {
+			t.Errorf("%+v: %v", tt, got)
+		}
+		tx.Postings[1].Units.Currency = "USD"
+		if err := Validate(tx); tt.currency == "CNY" && tt.amount == "-1" && !errors.Is(err, ErrNotBalanced) {
+			t.Fatal("different currencies cancelled")
+		}
 	}
 }

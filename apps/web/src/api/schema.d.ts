@@ -2102,6 +2102,245 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ledgers/{ledger_id}/skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ledger_id: components["parameters"]["LedgerId"];
+            };
+            cookie?: never;
+        };
+        /** 查看账本技能和可管理权限 */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ledger_id: components["parameters"]["LedgerId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 当前技能目录 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SkillCatalog"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** 管理员安装实例级 ZIP 插件 */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ledger_id: components["parameters"]["LedgerId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/zip": string;
+                };
+            };
+            responses: {
+                /** @description 已安装，默认关闭 */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ledgers/{ledger_id}/skills/depreciation.zip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ledger_id: components["parameters"]["LedgerId"];
+            };
+            cookie?: never;
+        };
+        /** 下载官方直线法折旧插件 */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ledger_id: components["parameters"]["LedgerId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 官方 ZIP */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/zip": string;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ledgers/{ledger_id}/skills/{skill_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ledger_id: components["parameters"]["LedgerId"];
+                skill_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** 账本所有者启停技能 */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ledger_id: components["parameters"]["LedgerId"];
+                    skill_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description 已更新 */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        /** 管理员从所有账本卸载插件 */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ledger_id: components["parameters"]["LedgerId"];
+                    skill_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 已卸载 */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ledgers/{ledger_id}/ai/memory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ledger_id: components["parameters"]["LedgerId"];
+            };
+            cookie?: never;
+        };
+        /** 查看当前成员在本账本中的记账偏好 */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ledger_id: components["parameters"]["LedgerId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 个人偏好与自动学习结果 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AgentMemory"];
+                    };
+                };
+            };
+        };
+        /** 更新个人记账偏好，可同时清除自动学习记录 */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ledger_id: components["parameters"]["LedgerId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MemoryPreferences"] & {
+                        clear_learned?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description 更新后的记忆 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AgentMemory"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ledgers/{ledger_id}/ai/record/chat": {
         parameters: {
             query?: never;
@@ -2744,7 +2983,60 @@ export interface components {
             amount?: string;
             operating_currency?: string;
         };
+        MemoryRule: {
+            keyword: string;
+            payment: string;
+            category: string;
+        };
+        MemoryPreferences: {
+            learning: boolean;
+            payment: string;
+            rules: components["schemas"]["MemoryRule"][];
+        };
+        AgentMemory: components["schemas"]["MemoryPreferences"] & {
+            accounts: string[];
+            learned: (components["schemas"]["MemoryRule"] & {
+                /** @enum {string} */
+                kind: "payment" | "merchant" | "habit";
+                currency: string;
+                count: number;
+            })[];
+        };
+        SkillCatalog: {
+            admin: boolean;
+            owner: boolean;
+            items: {
+                id: string;
+                version: string;
+                description: string;
+                /** @enum {string} */
+                output: "drafts" | "accounts" | "calls" | "allocation";
+                tools: string[];
+                /** @enum {string} */
+                source: "builtin" | "local" | "installed" | "official";
+                enabled: boolean;
+            }[];
+        };
+        /** @description Current Studio conversation hints. Never grants ledger access or executes actions. */
+        AgentTask: {
+            allocation?: {
+                [key: string]: unknown;
+            };
+            active?: string;
+            focus?: string;
+            account?: string;
+            waiting?: {
+                [key: string]: string[];
+            };
+            query?: {
+                tool: string;
+                args: {
+                    [key: string]: string;
+                } | null;
+            }[];
+        };
         AiChatResult: {
+            task?: components["schemas"]["AgentTask"];
             accounts?: components["schemas"]["AiAccountsResult"]["accounts"];
             drafts?: components["schemas"]["AiRecordBatchResult"]["drafts"];
             notes?: string;
@@ -2758,6 +3050,7 @@ export interface components {
             }[];
         };
         AiRecordChatRequest: {
+            task?: components["schemas"]["AgentTask"];
             accounts?: components["schemas"]["AiAccountsResult"]["accounts"];
             messages: {
                 /** @enum {string} */

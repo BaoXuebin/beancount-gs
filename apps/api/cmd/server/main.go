@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/beancount-gs/api/internal/agent"
 	"github.com/beancount-gs/api/internal/ai"
 	"github.com/beancount-gs/api/internal/auth"
 	"github.com/beancount-gs/api/internal/beancount"
@@ -129,7 +130,12 @@ func main() {
 		Provider: cfg.AIProvider, APIKey: cfg.AIAPIKey, Model: cfg.AIModel,
 		BaseURL: cfg.AIBaseURL, HTTPClient: outbound,
 	})
-	ledgerService := &ledger.Service{Store: store, Engine: beancount.CmdEngine{}, AI: aiClient}
+	skills, err := agent.Load(os.Getenv("BEANLY_SKILLS_DIR"))
+	if err != nil {
+		slog.Error("load Beanly skills", "err", err)
+		os.Exit(1)
+	}
+	ledgerService := &ledger.Service{Skills: skills, Store: store, Engine: beancount.CmdEngine{}, AI: aiClient}
 	backupHandlers := &httpapi.BackupHandlers{Store: store, Service: ledgerService, DataRoot: cfg.DataRoot}
 	authed.POST("/ledgers/import", backupHandlers.ImportAsNew)
 	authed.POST("/ledgers/:ledger_id/import", backupHandlers.ImportInto)
@@ -181,6 +187,13 @@ func main() {
 	authed.POST("/settings/ai/test", aiHandlers.TestModel)
 	authed.POST("/ledgers/:ledger_id/ai/record", aiHandlers.Record)
 	authed.POST("/ledgers/:ledger_id/ai/record/batch", aiHandlers.RecordBatch)
+	authed.GET("/ledgers/:ledger_id/skills", aiHandlers.Skills)
+	authed.POST("/ledgers/:ledger_id/skills", aiHandlers.Skills)
+	authed.GET("/ledgers/:ledger_id/skills/depreciation.zip", aiHandlers.Skills)
+	authed.PUT("/ledgers/:ledger_id/skills/:skill_id", aiHandlers.Skills)
+	authed.DELETE("/ledgers/:ledger_id/skills/:skill_id", aiHandlers.Skills)
+	authed.GET("/ledgers/:ledger_id/ai/memory", aiHandlers.Memory)
+	authed.PUT("/ledgers/:ledger_id/ai/memory", aiHandlers.Memory)
 	authed.POST("/ledgers/:ledger_id/ai/record/chat", aiHandlers.Chat)
 	authed.POST("/ledgers/:ledger_id/ai/accounts", aiHandlers.Accounts)
 	authed.POST("/ledgers/:ledger_id/ai/summarize", aiHandlers.Summarize)

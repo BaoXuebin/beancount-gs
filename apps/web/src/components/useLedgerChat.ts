@@ -2,7 +2,7 @@ import { useAccountBatch, writeAccounts } from './AccountBatch'
 import type { AiAccountSuggestion } from '@/api/types'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, request } from '@/api/client'
-import type { AiRecordBatchResult, Posting, Transaction, TransactionCreate } from '@/api/types'
+import type { AiRecordBatchResult, AgentTask, Transaction, TransactionCreate } from '@/api/types'
 
 interface ChatMsg {
   role: 'user' | 'assistant'
@@ -43,49 +43,13 @@ function toDraftItem(t: Transaction, currency: string): Omit<DraftItem, 'key' | 
   }
 }
 
-function postingSig(p: Posting | DraftPosting): string {
-  const u = (p as Posting).units
-  if (u) {
-    return p.account + '|' + u.number + '|' + u.currency
-  }
-  const d = p as DraftPosting
-  return d.account + '|' + d.number + '|' + d.currency
-}
-
-function signatureOf(t: Transaction | Omit<DraftItem, 'key' | 'checked'>): string {
-  const postings = (t.postings ?? []).map(postingSig).join(';')
-  return [t.date, t.payee ?? '', t.narration ?? '', postings].join('::')
-}
-
-// 弱匹配键：忽略金额 / 币种，AI 只改金额或币种时仍能对上同一草稿，保留勾选状态。
-function weakKeyOf(t: Transaction | Omit<DraftItem, 'key' | 'checked'>): string {
-  const accounts = (t.postings ?? []).map((p) => p.account).join(';')
-  return [t.date, t.payee ?? '', t.narration ?? '', accounts].join('::')
-}
-
 function mergeDrafts(prev: DraftItem[], txns: Transaction[], currency: string): DraftItem[] {
-  const prevBySig = new Map<string, DraftItem>()
-  const prevByWeak = new Map<string, DraftItem>()
-  for (const d of prev) {
-    prevBySig.set(signatureOf(d), d)
-    prevByWeak.set(weakKeyOf(d), d)
-  }
-  const out: DraftItem[] = []
-  const used = new Set<string>()
-  for (const t of txns) {
-    const sig = signatureOf(t)
-    const weak = weakKeyOf(t)
-    const match = prevBySig.get(sig) ?? prevByWeak.get(weak)
-    const old = match && !used.has(match.key) ? match : undefined
-    if (old) used.add(old.key)
-    const base = toDraftItem(t, currency)
-    out.push({
-      ...base,
-      key: old?.key ?? (crypto.randomUUID ? crypto.randomUUID() : String(Math.random())),
-      checked: old ? old.checked : true,
-    })
-  }
-  return out
+  const byId = new Map(prev.map(row => [row.key, row]))
+  return txns.map(t => ({
+    ...toDraftItem(t, currency),
+    key: t.id || (crypto.randomUUID ? crypto.randomUUID() : String(Math.random())),
+    checked: byId.get(t.id)?.checked ?? true,
+  }))
 }
 
 function toTransaction(d: DraftItem, currency: string): TransactionCreate {
@@ -127,9 +91,12 @@ export function useLedgerChat(ledgerId: string, currency: string, showPanel: (pa
 
   useEffect(() => () => abortRef.current?.abort(), [])
   const historyStart = useRef(0)
+  const task = useRef<AgentTask>({})
+  const reviewTask = useRef<AgentTask>({})
 
   const opening = useAccountBatch(ledgerId, message => {
     historyStart.current = messages.length + 1
+    task.current = { ...task.current, account: undefined }
     setMessages(prev => [...prev, {role:'assistant',content:message}])
     onCreated(!drafts.length)
   })
@@ -140,6 +107,8 @@ export function useLedgerChat(ledgerId: string, currency: string, showPanel: (pa
   function changeStrategy(auto: boolean) {
     if (busy || creating || auto === automatic) return
     historyStart.current = messages.length
+    if (auto) reviewTask.current = task.current
+    task.current = auto ? {} : reviewTask.current
     setAutomatic(auto)
     setResult(null)
     setError(null)
@@ -158,19 +127,22 @@ export function useLedgerChat(ledgerId: string, currency: string, showPanel: (pa
     const controller = new AbortController()
     abortRef.current = controller
     try {
-      const res = await request<Partial<AiRecordBatchResult> & {panels?: QueryPanel[]; accounts?: AiAccountSuggestion[]}>(chatUrl, {
+      const res = await request<Partial<AiRecordBatchResult> & {task?: AgentTask; panels?: QueryPanel[]; accounts?: AiAccountSuggestion[]}>(chatUrl, {
         method: 'POST',
         body: JSON.stringify({
+          task: task.current,
           messages: nextMessages.slice(historyStart.current).slice(-12),
           accounts: automatic ? [] : opening.rows,
-          drafts: automatic ? [] : drafts.map(d => toTransaction(d, currency)),
+          drafts: automatic ? [] : drafts.map(d => ({...toTransaction(d, currency), id: d.key})),
         }),
         signal: controller.signal,
       })
       if (controller.signal.aborted) return
+      task.current = res.task ?? {}
       if (automatic && (res.accounts?.length || res.drafts?.length)) {
         setBusy(false)
         historyStart.current = nextMessages.length + 1
+        task.current = {query: task.current.query}
         if (res.accounts?.length) {
           setCreating(true)
           let content: string
@@ -189,7 +161,7 @@ export function useLedgerChat(ledgerId: string, currency: string, showPanel: (pa
         }
         return
       }
-      setMessages((prev) => [...prev, { role: 'assistant', content: res.notes || '草稿已更新，请核对后确认入账。' }])
+      setMessages((prev) => [...prev, { role: 'assistant', content: res.notes || '确认区已更新。' }])
       if (!automatic && res.accounts) {
         opening.replace(res.accounts)
         showPanel('review')
@@ -221,10 +193,12 @@ export function useLedgerChat(ledgerId: string, currency: string, showPanel: (pa
   }
 
   const updateDraft = (key: string, patch: Partial<DraftItem>) => {
+    task.current.focus = key
     setDrafts((prev) => prev.map((d) => (d.key === key ? { ...d, ...patch } : d)))
   }
 
   const updatePosting = (key: string, pi: number, patch: Partial<DraftPosting>) => {
+    task.current.focus = key
     setDrafts((prev) =>
       prev.map((d) =>
         d.key === key
@@ -281,6 +255,7 @@ export function useLedgerChat(ledgerId: string, currency: string, showPanel: (pa
       if (created > 0) {
         historyStart.current = messages.length + 1
         setMessages(prev => [...prev, { role: 'assistant', content: '已入账 ' + created + ' 笔。' + (failed.length ? '未完成的交易已保留。' : '') }])
+        if (saved.has(task.current.focus ?? "")) task.current.focus = undefined
         setDrafts(prev => prev.filter(d => !saved.has(d.key)))
         onCreated(created === drafts.length && !opening.rows.length)
       }
@@ -291,6 +266,8 @@ export function useLedgerChat(ledgerId: string, currency: string, showPanel: (pa
   function reset() {
     if (busy || creating || ((drafts.length || opening.rows.length) && !window.confirm('清空当前对话、全部待确认内容？'))) return
     historyStart.current = 0
+    task.current = {}
+    reviewTask.current = {}
     setInput('')
     setQuery(null)
     opening.replace([])
@@ -302,6 +279,7 @@ export function useLedgerChat(ledgerId: string, currency: string, showPanel: (pa
   }
 
   function removeDraft(key: string) {
+    if (task.current.focus === key) task.current.focus = undefined
     historyStart.current = messages.length
     setDrafts(prev => prev.filter(d => d.key !== key))
   }

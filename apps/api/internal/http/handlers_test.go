@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"github.com/beancount-gs/api/internal/repository"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -192,6 +193,11 @@ func TestTransactionFlow(t *testing.T) {
 	}, user.ID)
 	if err != nil {
 		t.Fatal(err)
+	}
+	for _, name := range []string{"Expenses:Food", "Assets:Cash"} {
+		if err := repository.AppendAccountDirective(ledgerRow.DataPath, strings.Split(name, ":")[0], "2026-01-01 open "+name+" CNY"); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	engine := &txnFakeEngineWithText{rows: []beancount.Row{

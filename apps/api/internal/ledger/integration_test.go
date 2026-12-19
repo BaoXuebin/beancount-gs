@@ -41,6 +41,11 @@ func TestBeanQueryIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	for _, name := range []string{"Expenses:Food", "Assets:Cash"} {
+		if err := repository.AppendAccountDirective(ledgerRow.DataPath, strings.Split(name, ":")[0], "2026-01-01 open "+name+" CNY"); err != nil {
+			t.Fatal(err)
+		}
+	}
 	svc := &Service{Store: store, Engine: beancount.CmdEngine{}}
 	txn := Transaction{
 		Date:      "2026-08-02",
@@ -147,7 +152,7 @@ func TestBeanQueryIntegration(t *testing.T) {
 
 	// 账户：开户 → 列表（含持仓）→ 关闭
 	if _, err := svc.OpenAccount(ctx, ledgerRow, OpenAccount{
-		Account: "Assets:Cash", OpenedOn: "2026-08-02", Currency: "CNY",
+		Account: "Assets:OtherCash", OpenedOn: "2026-08-02", Currency: "CNY",
 	}, 4, Actor{UserID: user.ID, Login: "alice"}); err != nil {
 		t.Fatalf("open account: %v", err)
 	}
@@ -157,17 +162,17 @@ func TestBeanQueryIntegration(t *testing.T) {
 	}
 	openFound := false
 	for _, a := range accounts {
-		if a.Name == "Assets:Cash" {
+		if a.Name == "Assets:OtherCash" {
 			openFound = true
 			if a.Status != "open" {
-				t.Fatalf("Assets:Cash should be open: %+v", a)
+				t.Fatalf("Assets:OtherCash should be open: %+v", a)
 			}
 		}
 	}
 	if !openFound {
-		t.Fatalf("Assets:Cash not in open accounts")
+		t.Fatalf("Assets:OtherCash not in open accounts")
 	}
-	closed, err := svc.CloseAccount(ctx, ledgerRow, "Assets:Cash", "2026-09-01", 5, Actor{UserID: user.ID, Login: "alice"})
+	closed, err := svc.CloseAccount(ctx, ledgerRow, "Assets:OtherCash", "2026-09-01", 5, Actor{UserID: user.ID, Login: "alice"})
 	if err != nil || closed.Status != "closed" {
 		t.Fatalf("close account: %v %+v", err, closed)
 	}
@@ -177,15 +182,15 @@ func TestBeanQueryIntegration(t *testing.T) {
 	}
 	closedFound := false
 	for _, a := range closedList {
-		if a.Name == "Assets:Cash" {
+		if a.Name == "Assets:OtherCash" {
 			closedFound = true
 			if a.Status != "closed" {
-				t.Fatalf("Assets:Cash should be closed: %+v", a)
+				t.Fatalf("Assets:OtherCash should be closed: %+v", a)
 			}
 		}
 	}
 	if !closedFound {
-		t.Fatalf("Assets:Cash not in closed accounts")
+		t.Fatalf("Assets:OtherCash not in closed accounts")
 	}
 }
 
