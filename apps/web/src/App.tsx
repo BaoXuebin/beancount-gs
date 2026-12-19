@@ -4,7 +4,6 @@ import { LedgerLayout } from '@/components/LedgerLayout'
 import { AccountDetailPage } from '@/pages/AccountDetailPage'
 import { AccountsPage } from '@/pages/AccountsPage'
 import { AccountTypesPage } from '@/pages/AccountTypesPage'
-import { AIAssistantPage } from '@/pages/AIAssistantPage'
 import { AISettingsPage } from '@/pages/AISettingsPage'
 import { ApiDocsPage } from '@/pages/ApiDocsPage'
 import { AuditPage } from '@/pages/AuditPage'
@@ -77,7 +76,7 @@ export default function App() {
               <Route path="events" element={<EventsPage />} />
               <Route path="source" element={<SourceFilesPage />} />
               <Route path="templates" element={<TemplatesPage />} />
-              <Route path="ai" element={<AIAssistantPage />} />
+              <Route path="ai" element={<Navigate to="../dashboard" replace />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="settings/ai" element={<AISettingsPage />} />
               <Route path="settings/integrations" element={<IntegrationsPage />} />

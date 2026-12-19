@@ -16,14 +16,14 @@ import (
 var accountTypes = []string{"Assets", "Liabilities", "Income", "Expenses", "Equity"}
 
 type Account struct {
-	Name          string
-	Type          string
-	Status        string // open | closed
-	OpenedOn      string
-	ClosedOn      string
-	Currency      string
-	Positions     []Position
-	MarketNumber  string
+	Name           string
+	Type           string
+	Status         string // open | closed
+	OpenedOn       string
+	ClosedOn       string
+	Currency       string
+	Positions      []Position
+	MarketNumber   string
 	MarketCurrency string
 }
 
@@ -156,8 +156,8 @@ func (s *Service) OpenAccount(ctx context.Context, l db.Ledger, form OpenAccount
 }
 
 type SkippedAccount struct {
-	Account string
-	Reason  string
+	Account string `json:"account"`
+	Reason  string `json:"reason"`
 }
 
 type BatchOpenResult struct {
@@ -178,6 +178,9 @@ func (s *Service) BatchOpenAccounts(ctx context.Context, l db.Ledger, forms []Op
 	seen := make(map[string]bool)
 	unique := make([]OpenAccount, 0, len(forms))
 	for _, form := range forms {
+		if strings.ContainsAny(form.Account+form.Currency, "\r\n") {
+			return BatchOpenResult{}, errors.New("账户名和币种不能包含换行符")
+		}
 		form.Account = strings.TrimSpace(form.Account)
 		if form.OpenedOn == "" {
 			form.OpenedOn = time.Now().Format("2006-01-02")
@@ -364,8 +367,8 @@ func (s *Service) UpsertAccountType(ctx context.Context, l db.Ledger, t AccountT
 }
 
 type accountPosition struct {
-	Positions     []Position
-	MarketNumber  string
+	Positions      []Position
+	MarketNumber   string
 	MarketCurrency string
 }
 

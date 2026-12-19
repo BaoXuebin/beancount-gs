@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -30,6 +32,7 @@ func (c Config) Enabled() bool {
 }
 
 type Client struct {
+	mu   sync.RWMutex
 	cfg  Config
 	http *http.Client
 }
@@ -61,7 +64,7 @@ func NewClient(cfg Config) *Client {
 }
 
 func (c *Client) Enabled() bool {
-	return c.cfg.Enabled()
+	return c.Settings().Enabled()
 }
 
 type chatMessage struct {
@@ -73,6 +76,7 @@ type chatMessage struct {
 // DeepSeek 的 json_object 模式存在偶发返回空内容的问题，首次失败会自动去掉
 // response_format 重试一次（仅靠 prompt 引导输出 JSON，兼容更多模型 / 网关）。
 func (c *Client) ChatJSON(ctx context.Context, system, user string, out any) error {
+	c = NewClient(c.Settings())
 	err := c.chatJSONOnce(ctx, system, user, out, true)
 	if err == nil {
 		return nil
@@ -102,31 +106,10 @@ func (c *Client) chatJSONOnce(ctx context.Context, system, user string, out any,
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.cfg.BaseURL+"/chat/completions", bytes.NewReader(body))
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	if c.cfg.APIKey != "" && c.cfg.Provider != "ollama" {
-		req.Header.Set("Authorization", "Bearer "+c.cfg.APIKey)
-	}
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
-	if resp.StatusCode >= 400 {
-		return fmt.Errorf("LLM 请求失败 %d: %s", resp.StatusCode, raw)
-	}
 	var chatResp struct {
-		Choices []struct {
-			Message struct {
-				Content string `json:"content"`
-			} `json:"message"`
-		} `json:"choices"`
+		Choices []struct{ Message struct{ Content string } }
 	}
-	if err := json.Unmarshal(raw, &chatResp); err != nil {
+	if err := c.exchange(ctx, http.MethodPost, "/chat/completions", bytes.NewReader(body), &chatResp); err != nil {
 		return err
 	}
 	if len(chatResp.Choices) == 0 {
@@ -142,10 +125,88 @@ func (c *Client) chatJSONOnce(ctx context.Context, system, user string, out any,
 	return json.Unmarshal([]byte(content), out)
 }
 
+type StatusError int
+
+func (s StatusError) Error() string { return fmt.Sprintf("LLM 请求失败 HTTP %d", s) }
+
+var ErrInvalidProbe = errors.New("模型服务返回格式不符合预期，请检查接口或模型")
+
+func (c *Client) exchange(ctx context.Context, method, path string, body io.Reader, out any) error {
+	req, err := http.NewRequestWithContext(ctx, method, c.cfg.BaseURL+path, body)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if c.cfg.APIKey != "" && c.cfg.Provider != "ollama" {
+		req.Header.Set("Authorization", "Bearer "+c.cfg.APIKey)
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return StatusError(resp.StatusCode)
+	}
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+	if err != nil {
+		return err
+	}
+	if json.Unmarshal(raw, out) != nil {
+		return ErrInvalidProbe
+	}
+	return nil
+}
+
+func (c *Client) Models(ctx context.Context) ([]string, error) {
+	var result struct{ Data []struct{ ID string } }
+	if err := c.exchange(ctx, http.MethodGet, "/models", nil, &result); err != nil {
+		return nil, err
+	}
+	names := []string{}
+	seen := map[string]bool{}
+	for _, item := range result.Data {
+		id := strings.TrimSpace(item.ID)
+		if id != "" && !seen[id] {
+			seen[id] = true
+			names = append(names, id)
+		}
+	}
+	sort.Strings(names)
+	if result.Data == nil {
+		return nil, ErrInvalidProbe
+	}
+	return names, nil
+}
+
+func (c *Client) TestConnection(ctx context.Context) error {
+	var result struct{ OK bool }
+	err := c.chatJSONOnce(ctx, "Return only JSON.", "Reply with {\"ok\":true}", &result, true)
+	if err != nil {
+		var status StatusError
+		if errors.As(err, &status) || ctx.Err() != nil {
+			return err
+		}
+		return ErrInvalidProbe
+	}
+	if !result.OK {
+		return ErrInvalidProbe
+	}
+	return nil
+}
+
 func isJSONParseError(err error) bool {
 	if err == nil {
 		return false
 	}
 	var syntaxErr *json.SyntaxError
 	return errors.As(err, &syntaxErr) || strings.Contains(err.Error(), "unexpected end of JSON input")
+}
+
+func (c *Client) Settings() Config { c.mu.RLock(); defer c.mu.RUnlock(); return c.cfg }
+func (c *Client) Configure(cfg Config) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	cfg.HTTPClient = c.cfg.HTTPClient
+	c.cfg = NewClient(cfg).cfg
 }

@@ -43,6 +43,56 @@ tags:
   - name: integrations
     description: API Keys 与审计
 paths:
+  /settings/ai/models:
+    post:
+      tags: [ai]
+      security: [{ cookieAuth: [] }]
+      summary: 管理员读取模型列表
+      operationId: listProviderModels
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModelProbe'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [models]
+                properties:
+                  models: { type: array, items: { type: string } }
+        '400': { description: 参数错误 }
+        '403': { description: 需要管理员权限 }
+        '502': { description: 模型服务不可用或响应异常 }
+  /settings/ai/test:
+    post:
+      tags: [ai]
+      security: [{ cookieAuth: [] }]
+      summary: 管理员测试模型 JSON 对话能力
+      operationId: testModelConnection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModelProbe'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [latency_ms]
+                properties:
+                  latency_ms: { type: integer }
+        '400': { description: 参数错误 }
+        '403': { description: 需要管理员权限 }
+        '502': { description: 模型服务不可用或响应异常 }
   /setup:
     get:
       tags: [auth]
@@ -1000,7 +1050,7 @@ paths:
   /ledgers/{ledger_id}/ai/record/chat:
     post:
       tags: [ai]
-      summary: 对话式批量记账（多轮生成 / 调整草稿）
+      summary: 账本对话（交易草稿、待开户清单、查询分析）
       description: 传入对话历史与当前草稿，AI 返回调整后的完整草稿数组；前端勾选后逐笔创建。
       parameters:
         - { $ref: "#/components/parameters/LedgerId" }
@@ -1011,10 +1061,10 @@ paths:
             schema: { $ref: "#/components/schemas/AiRecordChatRequest" }
       responses:
         "200":
-          description: 待确认交易草稿数组
+          description: 待确认交易、账户清单或查询结果
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/AiRecordBatchResult" }
+              schema: { $ref: "#/components/schemas/AiChatResult" }
   /ledgers/{ledger_id}/ai/summarize:
     post:
       tags: [ai]
@@ -1237,6 +1287,14 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    ModelProbe:
+      type: object
+      required: [provider, base_url]
+      properties:
+        provider: { type: string, enum: [openai, deepseek, ollama, compatible] }
+        base_url: { type: string, format: uri }
+        model: { type: string, description: 测试连接时必填 }
+        api_key: { type: string, writeOnly: true }
     Error:
       type: object
       required: [code, message]
@@ -1519,10 +1577,27 @@ components:
         date: { type: string }
         amount: { type: string }
         operating_currency: { type: string }
+    AiChatResult:
+      type: object
+      properties:
+        accounts: { $ref: "#/components/schemas/AiAccountsResult/properties/accounts" }
+        drafts: { $ref: "#/components/schemas/AiRecordBatchResult/properties/drafts" }
+        notes: { type: string }
+        panels:
+          type: array
+          items:
+            type: object
+            required: [tool, args, rows, total]
+            properties:
+              tool: { type: string }
+              args: { type: object, nullable: true, additionalProperties: { type: string } }
+              rows: { type: array, items: { type: array, items: { type: string } } }
+              total: { type: integer }
     AiRecordChatRequest:
       type: object
       required: [messages]
       properties:
+        accounts: { $ref: "#/components/schemas/AiAccountsResult/properties/accounts" }
         messages:
           type: array
           items:

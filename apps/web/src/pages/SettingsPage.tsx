@@ -113,7 +113,7 @@ export function SettingsPage() {
         <>
           <nav aria-label="账本工具" className="mt-5 flex flex-wrap gap-2">
             {[
-              ['ai', 'AI 助手'], ['currencies', '货币'], ['account-types', '账户类型'],
+              ['currencies', '货币'], ['account-types', '账户类型'],
               ['templates', '交易模板'], ['source', '源文件'], ['events', '事件'],
             ].map(([path, label]) => (
               <Link key={path} to={'/ledgers/' + ledgerId + '/' + path} className={buttonVariants({ variant: 'outline' })}>{label}</Link>
@@ -226,7 +226,7 @@ export function SettingsPage() {
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">AI 与集成</CardTitle>
-                <CardDescription>AI 能力开关与模型配置；MCP / API 让 Agent 接入账本</CardDescription>
+                <CardDescription>配置全局模型，MCP / API 让 Agent 接入账本</CardDescription>
               </CardHeader>
               <CardContent className="flex gap-2">
                 <Link

@@ -128,11 +128,16 @@ function MonthlyActivity({ base, month, revision, hidden }: { base: string; mont
   return (
     <>
       {!hidden && !!insights.data?.insights.length && (
-        <Link to={base + '/ai'} className="flex items-center gap-3 rounded-xl border bg-card px-5 py-4 text-sm">
-          <ShieldAlert className="size-5 shrink-0 text-amber-600" />
-          <span className="flex-1">{insights.data.insights[0].message}</span>
-          <span className="shrink-0 text-primary">查看提醒 ({insights.data.insights.length})</span>
-        </Link>
+        <details className="rounded-xl border bg-card text-sm">
+          <summary className="flex cursor-pointer items-center gap-3 px-4 py-3">
+            <ShieldAlert className="size-4 shrink-0 text-amber-600" />
+            <span className="flex-1">{insights.data.insights[0].message}</span>
+            <span className="shrink-0 text-primary">本月提醒 ({insights.data.insights.length})</span>
+          </summary>
+          <ul className="divide-y border-t px-4">
+            {insights.data.insights.map((item, i) => <li key={i} className="py-2">{item.message}</li>)}
+          </ul>
+        </details>
       )}
       <section className="rounded-xl border bg-card px-4 py-1">
         <header className="flex items-center justify-between py-2.5">

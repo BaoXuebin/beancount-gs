@@ -32,7 +32,9 @@ cd apps/api
 go run ./cmd/server
 ```
 
-首次打开网页时，设置管理员账号、密码并确认密码，粘贴后端启动日志中的一次性 `setup_code`。点击「保存并登录」后，即可创建账本或导入 ZIP 备份。初始化前重启会生成新码。请限制日志访问，远程部署使用 HTTPS，设置 `public_url`。AI 配置见 [配置示例](apps/api/config.example.yaml)。
+首次打开网页时，设置管理员账号、密码并确认密码，粘贴后端启动日志中的一次性 `setup_code`。点击「保存并登录」后，即可创建账本或导入 ZIP 备份。初始化前重启会生成新码。请限制日志访问，远程部署使用 HTTPS，设置 `public_url`。管理员在「设置 → AI 设置」选择 OpenAI、DeepSeek、Ollama 或 OpenAI 兼容服务，输入模型 ID 和 API 根地址（如 http://localhost:11434/v1）。地址由后端访问。保存后全局生效，优先于 [配置文件](apps/api/config.example.yaml)。API Key 以明文存入 SQLite，请限制数据库与备份访问。
+
+Studio 对话使用 JSON 模式规划查询，在进程内调用当前账本的 MCP 工具 query_transactions、query_accounts 和 query_stats，无需单独创建 Key。每轮最多查询 6 组，每组展示前 50 行。模型会收到近期对话、当前草稿和用于解读的查询结果。账本编辑者可发起对话，写入仍需确认。
 
 **升级前请备份数据库及账本目录。** 启动时自动迁移，保留旧账本路径、成员角色和已有管理员密码。没有本地管理员的旧实例，需用初始化码和原账号名启用管理员。新账本存放在 `data_root/ledgers/<id>/`。回退旧版本需恢复升级前的数据库。
 

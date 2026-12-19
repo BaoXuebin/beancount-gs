@@ -1,3 +1,5 @@
+import { useAccountBatch, writeAccounts } from './AccountBatch'
+import type { AiAccountSuggestion } from '@/api/types'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, request } from '@/api/client'
 import type { AiRecordBatchResult, Posting, Transaction, TransactionCreate } from '@/api/types'
@@ -105,12 +107,18 @@ function toTransaction(d: DraftItem, currency: string): TransactionCreate {
   }
 }
 
-export function useLedgerChat(ledgerId: string, currency: string, showDrafts: () => void, onCreated: (done: boolean) => void) {
+export type QueryPanel = { tool: string; args: Record<string,string> | null; rows: string[][]; total: number }
+
+export type ChatPanel = false | 'review' | 'query'
+
+export function useLedgerChat(ledgerId: string, currency: string, showPanel: (panel: ChatPanel) => void, onCreated: (done: boolean) => void) {
+  const [automatic, setAutomatic] = useState(false)
+  const [query, setQuery] = useState<{question:string; panels:QueryPanel[]; notes:string} | null>(null)
   const [messages, setMessages] = useState<ChatMsg[]>([])
   const [drafts, setDrafts] = useState<DraftItem[]>([])
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
-  const [creating, setCreating] = useState(false)
+  const [posting, setCreating] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<{ created: number; failed: string[] } | null>(null)
 
@@ -119,6 +127,24 @@ export function useLedgerChat(ledgerId: string, currency: string, showDrafts: ()
 
   useEffect(() => () => abortRef.current?.abort(), [])
   const historyStart = useRef(0)
+
+  const opening = useAccountBatch(ledgerId, message => {
+    historyStart.current = messages.length + 1
+    setMessages(prev => [...prev, {role:'assistant',content:message}])
+    onCreated(!drafts.length)
+  })
+  const creating = posting || opening.saving
+
+  const pending = drafts.length + opening.rows.length
+
+  function changeStrategy(auto: boolean) {
+    if (busy || creating || auto === automatic) return
+    historyStart.current = messages.length
+    setAutomatic(auto)
+    setResult(null)
+    setError(null)
+    if (!auto && pending) showPanel('review')
+  }
 
   const send = async () => {
     const text = input.trim()
@@ -132,17 +158,51 @@ export function useLedgerChat(ledgerId: string, currency: string, showDrafts: ()
     const controller = new AbortController()
     abortRef.current = controller
     try {
-      const res = await request<AiRecordBatchResult>(chatUrl, {
+      const res = await request<Partial<AiRecordBatchResult> & {panels?: QueryPanel[]; accounts?: AiAccountSuggestion[]}>(chatUrl, {
         method: 'POST',
         body: JSON.stringify({
           messages: nextMessages.slice(historyStart.current).slice(-12),
-          drafts: drafts.map(d => toTransaction(d, currency)),
+          accounts: automatic ? [] : opening.rows,
+          drafts: automatic ? [] : drafts.map(d => toTransaction(d, currency)),
         }),
         signal: controller.signal,
       })
+      if (controller.signal.aborted) return
+      if (automatic && (res.accounts?.length || res.drafts?.length)) {
+        setBusy(false)
+        historyStart.current = nextMessages.length + 1
+        if (res.accounts?.length) {
+          setCreating(true)
+          let content: string
+          try {
+            content = await writeAccounts(ledgerId, res.accounts)
+            onCreated(true)
+          } catch (err) {
+            opening.replace([...opening.rows, ...res.accounts])
+            content = '自动开户失败。' + (err instanceof Error ? err.message : '') + ' 切换到「需要确认」可检查清单。'
+          } finally {
+            setCreating(false)
+          }
+          setMessages([...nextMessages, {role:'assistant', content}])
+        } else {
+          await saveTransactions(mergeDrafts([], res.drafts!, currency), true)
+        }
+        return
+      }
       setMessages((prev) => [...prev, { role: 'assistant', content: res.notes || '草稿已更新，请核对后确认入账。' }])
+      if (!automatic && res.accounts) {
+        opening.replace(res.accounts)
+        showPanel('review')
+        return
+      }
+      if (res.panels?.length) {
+        setQuery({question:text, panels:res.panels, notes:res.notes || ''})
+        showPanel('query')
+        return
+      }
+      if (!res.drafts || automatic) return
       setDrafts((prev) => mergeDrafts(prev, res.drafts ?? [], currency))
-      showDrafts()
+      showPanel('review')
     } catch (err) {
       setMessages(messages)
       setInput(text)
@@ -150,7 +210,7 @@ export function useLedgerChat(ledgerId: string, currency: string, showDrafts: ()
         return
       }
       if (err instanceof ApiError && err.code === 'AI_NOT_CONFIGURED') {
-        setError('尚未配置 AI。请在服务端 config.yaml 配置模型并重启服务，或先使用手动记账。')
+        setError('尚未配置 AI。请管理员在 AI 设置中配置模型。')
       } else {
         setError(err instanceof Error ? err.message : String(err))
       }
@@ -184,6 +244,10 @@ export function useLedgerChat(ledgerId: string, currency: string, showDrafts: ()
   const createSelected = async () => {
     const selected = drafts.filter((d) => d.checked)
     if (selected.length === 0 || busy || creating) return
+    await saveTransactions(selected, false)
+  }
+
+  async function saveTransactions(selected: DraftItem[], auto: boolean) {
     setCreating(true)
     setError(null)
     setResult(null)
@@ -205,20 +269,32 @@ export function useLedgerChat(ledgerId: string, currency: string, showDrafts: ()
       }
     }
     const created = saved.size
-    setResult({ created, failed })
-    if (created > 0) {
-      historyStart.current = messages.length + 1
-      setMessages(prev => [...prev, { role: 'assistant', content: '已入账 ' + created + ' 笔。' + (failed.length ? '未成功的草稿已保留。' : '') }])
-      setDrafts(prev => prev.filter(d => !saved.has(d.key)))
-      onCreated(created === drafts.length)
+    if (auto) {
+      const remaining = selected.filter(d => !saved.has(d.key))
+      if (remaining.length) setDrafts(prev => [...prev, ...remaining])
+      const content = '自动入账 ' + created + ' 笔。' + (failed.length
+        ? failed.length + ' 笔未完成，切换到「需要确认」可检查。\n' + failed.join('\n') : '')
+      setMessages(prev => [...prev, {role:'assistant',content}])
+      if (created) onCreated(true)
+    } else {
+      setResult({ created, failed })
+      if (created > 0) {
+        historyStart.current = messages.length + 1
+        setMessages(prev => [...prev, { role: 'assistant', content: '已入账 ' + created + ' 笔。' + (failed.length ? '未完成的交易已保留。' : '') }])
+        setDrafts(prev => prev.filter(d => !saved.has(d.key)))
+        onCreated(created === drafts.length && !opening.rows.length)
+      }
     }
     setCreating(false)
   }
 
   function reset() {
-    if (busy || creating || (drafts.length && !window.confirm('清空当前对话和未入账草稿？'))) return
+    if (busy || creating || ((drafts.length || opening.rows.length) && !window.confirm('清空当前对话、全部待确认内容？'))) return
     historyStart.current = 0
     setInput('')
+    setQuery(null)
+    opening.replace([])
+    showPanel(false)
     setMessages([])
     setDrafts([])
     setResult(null)
@@ -230,7 +306,7 @@ export function useLedgerChat(ledgerId: string, currency: string, showDrafts: ()
     setDrafts(prev => prev.filter(d => d.key !== key))
   }
 
-  return { messages, drafts, input, setInput, send, stop: () => abortRef.current?.abort(), reset,
+  return { automatic, changeStrategy, pending, opening, query, messages, drafts, input, setInput, send, stop: () => abortRef.current?.abort(), reset,
     busy, creating, error, result, selectedCount, toggleAll, createSelected, updateDraft,
     updatePosting, removeDraft, currency }
 }

@@ -21,7 +21,7 @@ export function DraftPanel({ chat }: { chat: LedgerChat }) {
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Sparkles className="size-4 text-primary" />
-          <span className="text-sm font-medium">待确认草稿</span>
+          <span className="text-sm font-medium">待入账交易</span>
           {drafts.length > 0 && (
             <span className="text-xs text-muted-foreground">
               已勾选 {selectedCount} / {drafts.length}
@@ -65,7 +65,7 @@ export function DraftPanel({ chat }: { chat: LedgerChat }) {
 
       {drafts.length === 0 ? (
         <div className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
-          {messages.length > 0 ? '当前对话暂无草稿' : '在对话中描述一笔交易，生成后在这里核对。'}
+          {messages.length > 0 ? '当前对话暂无交易' : '在对话中描述一笔交易，生成后在这里核对。'}
         </div>
       ) : (
         <div className="space-y-3">
@@ -79,7 +79,7 @@ export function DraftPanel({ chat }: { chat: LedgerChat }) {
                     checked={d.checked}
                     onChange={(e) => updateDraft(d.key, { checked: e.target.checked })}
                   />
-                  <CardTitle className="text-sm">草稿 {di + 1}</CardTitle>
+                  <CardTitle className="text-sm">交易 {di + 1}</CardTitle>
                 </div>
                 <button
                   type="button"

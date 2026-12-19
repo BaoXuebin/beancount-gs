@@ -2,8 +2,11 @@ package httpapi
 
 import (
 	"errors"
+	"fmt"
+	"github.com/beancount-gs/api/internal/mcp"
 	"log/slog"
 	"net/http"
+	"sync"
 
 	"github.com/beancount-gs/api/internal/ai"
 	"github.com/beancount-gs/api/internal/db"
@@ -13,8 +16,10 @@ import (
 )
 
 type AIHandlers struct {
-	Store   *db.Store
-	Service *ledger.Service
+	MCP        *mcp.Server
+	settingsMu sync.Mutex
+	Store      *db.Store
+	Service    *ledger.Service
 }
 
 func (h *AIHandlers) Record(c *gin.Context) {
@@ -71,7 +76,8 @@ func (h *AIHandlers) Chat(c *gin.Context) {
 			Role    string `json:"role"`
 			Content string `json:"content"`
 		} `json:"messages"`
-		Drafts []gen.Transaction `json:"drafts"`
+		Accounts []ledger.AccountSuggestion `json:"accounts"`
+		Drafts   []gen.Transaction          `json:"drafts"`
 	}
 	if err := c.ShouldBindJSON(&form); err != nil {
 		BadRequest(c, "参数错误："+err.Error())
@@ -92,16 +98,41 @@ func (h *AIHandlers) Chat(c *gin.Context) {
 	for _, d := range form.Drafts {
 		drafts = append(drafts, fromGenDraft(d))
 	}
-	txns, notes, err := h.Service.AiRecordChat(c.Request.Context(), *l, messages, drafts)
+	plan, err := h.Service.PlanChat(c.Request.Context(), *l, messages, drafts, form.Accounts)
 	if err != nil {
 		h.writeAIError(c, err)
+		return
+	}
+	if len(plan.Calls) > 0 {
+		h.answerQuery(c, *l, messages, plan.Calls)
+		return
+	}
+	if plan.Accounts != nil {
+		notes := "待开户清单已清空。"
+		if len(plan.Accounts) > 0 {
+			notes = fmt.Sprintf("已整理 %d 个待创建账户，请核对名称和币种后确认开户。", len(plan.Accounts))
+		}
+		c.JSON(200, gin.H{"accounts": plan.Accounts, "notes": notes})
+		return
+	}
+	if plan.Drafts == nil {
+		if plan.Notes == "" {
+			BadRequest(c, "请补充具体的记账或查询条件")
+			return
+		}
+		c.JSON(200, gin.H{"notes": plan.Notes})
+		return
+	}
+	txns := plan.Transactions(*l)
+	if len(txns) != len(plan.Drafts) {
+		BadRequest(c, "分录不完整，请补充交易信息")
 		return
 	}
 	out := make([]gen.Transaction, 0, len(txns))
 	for _, t := range txns {
 		out = append(out, toGenTransaction(t))
 	}
-	c.JSON(http.StatusOK, gin.H{"drafts": out, "notes": notes})
+	c.JSON(200, gin.H{"drafts": out, "notes": plan.Notes})
 }
 
 // fromGenDraft 把 gen 草稿转换回内部模型（用于多轮调整时把当前草稿回传给 AI）。

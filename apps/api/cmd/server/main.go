@@ -169,7 +169,16 @@ func main() {
 	authed.POST("/ledgers/:ledger_id/imports/:source", importHandlers.Preview)
 	authed.POST("/ledgers/:ledger_id/imports/:source/confirm", importHandlers.Confirm)
 
-	aiHandlers := &httpapi.AIHandlers{Store: store, Service: ledgerService}
+	mcpServer := mcpapi.New(store, ledgerService, cfg.DataRoot)
+	aiHandlers := &httpapi.AIHandlers{Store: store, Service: ledgerService, MCP: mcpServer}
+	if err := aiHandlers.LoadSettings(); err != nil {
+		slog.Error("load model settings", "err", err)
+		os.Exit(1)
+	}
+	authed.GET("/settings/ai", aiHandlers.Settings)
+	authed.PUT("/settings/ai", aiHandlers.Settings)
+	authed.POST("/settings/ai/models", aiHandlers.Models)
+	authed.POST("/settings/ai/test", aiHandlers.TestModel)
 	authed.POST("/ledgers/:ledger_id/ai/record", aiHandlers.Record)
 	authed.POST("/ledgers/:ledger_id/ai/record/batch", aiHandlers.RecordBatch)
 	authed.POST("/ledgers/:ledger_id/ai/record/chat", aiHandlers.Chat)
@@ -183,7 +192,7 @@ func main() {
 	authed.DELETE("/api-keys/:key_id", keyHandlers.Revoke)
 
 	// MCP Server（Streamable HTTP，Bearer API Key 认证）
-	mcpServer := mcpapi.New(store, ledgerService, cfg.DataRoot)
+
 	api.Any("/mcp", httpapi.RequireApiKey(store), gin.WrapH(mcpServer))
 
 	addr := ":" + strconv.Itoa(cfg.Port)

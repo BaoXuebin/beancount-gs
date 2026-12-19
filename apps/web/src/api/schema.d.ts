@@ -4,6 +4,40 @@
  */
 
 export interface paths {
+    "/settings/ai/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 管理员读取模型列表 */
+        post: operations["listProviderModels"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 管理员测试模型 JSON 对话能力 */
+        post: operations["testModelConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/setup": {
         parameters: {
             query?: never;
@@ -2078,7 +2112,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * 对话式批量记账（多轮生成 / 调整草稿）
+         * 账本对话（交易草稿、待开户清单、查询分析）
          * @description 传入对话历史与当前草稿，AI 返回调整后的完整草稿数组；前端勾选后逐笔创建。
          */
         post: {
@@ -2096,13 +2130,13 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description 待确认交易草稿数组 */
+                /** @description 待确认交易、账户清单或查询结果 */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["AiRecordBatchResult"];
+                        "application/json": components["schemas"]["AiChatResult"];
                     };
                 };
             };
@@ -2450,6 +2484,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ModelProbe: {
+            /** @enum {string} */
+            provider: "openai" | "deepseek" | "ollama" | "compatible";
+            /** Format: uri */
+            base_url: string;
+            /** @description 测试连接时必填 */
+            model?: string;
+            api_key?: string;
+        };
         Error: {
             /**
              * @description 业务错误码：VALIDATION / UNAUTHORIZED / FORBIDDEN / NOT_FOUND / LEDGER_STALE / UNBALANCED / INTERNAL
@@ -2701,7 +2744,21 @@ export interface components {
             amount?: string;
             operating_currency?: string;
         };
+        AiChatResult: {
+            accounts?: components["schemas"]["AiAccountsResult"]["accounts"];
+            drafts?: components["schemas"]["AiRecordBatchResult"]["drafts"];
+            notes?: string;
+            panels?: {
+                tool: string;
+                args: {
+                    [key: string]: string;
+                } | null;
+                rows: string[][];
+                total: number;
+            }[];
+        };
         AiRecordChatRequest: {
+            accounts?: components["schemas"]["AiAccountsResult"]["accounts"];
             messages: {
                 /** @enum {string} */
                 role: "user" | "assistant";
@@ -2830,4 +2887,99 @@ export interface components {
     pathItems: never;
 }
 export type $defs = Record<string, never>;
-export type operations = Record<string, never>;
+export interface operations {
+    listProviderModels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelProbe"];
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        models: string[];
+                    };
+                };
+            };
+            /** @description 参数错误 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 需要管理员权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 模型服务不可用或响应异常 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    testModelConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelProbe"];
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        latency_ms: number;
+                    };
+                };
+            };
+            /** @description 参数错误 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 需要管理员权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 模型服务不可用或响应异常 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+}

@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
+import { AccountBatch } from './AccountBatch'
+import { QueryResults } from './QueryResults'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useParams } from 'react-router-dom'
-import { ChevronsUpDown, FilePenLine, MessagesSquare, PlugZap, Settings, Sparkles } from 'lucide-react'
+import { ChevronsUpDown, FilePenLine, MessagesSquare, PlugZap, Settings } from 'lucide-react'
 import { useAuth } from '@/auth/AuthContext'
 import { useFetch } from '@/api/useFetch'
 import type { Ledger } from '@/api/types'
@@ -10,10 +12,10 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { UserMenu } from './UserMenu'
 import { ChatSidebar } from './ChatSidebar'
 import { DraftPanel } from './DraftPanel'
-import { useLedgerChat } from './useLedgerChat'
+import { useLedgerChat, type ChatPanel } from './useLedgerChat'
 
 const panels = [
-  ['dashboard', '概览'], ['transactions', '流水'], ['accounts', '账户'], ['stats', '分析'], ['ai', 'AI 助手'],
+  ['dashboard', '概览'], ['transactions', '流水'], ['accounts', '账户'], ['stats', '分析'],
 ]
 
 export function LedgerLayout() {
@@ -41,18 +43,23 @@ export function LedgerLayout() {
 function Studio({ ledger }: { ledger: Ledger }) {
   const base = '/ledgers/' + ledger.id
   const location = useLocation()
+  const model = useFetch<{ enabled: boolean; admin: boolean }>('/settings/ai')
+  const panelContext = useMemo(() => ({ ...ledger, refreshModel: model.refetch }), [ledger, model.refetch])
   const { isMobile, open, setOpenMobile } = useSidebar()
-  const [preview, setPreview] = useState(false)
+  const [preview, setPreview] = useState<ChatPanel>(false)
   const [refresh, setRefresh] = useState(0)
   const canWrite = ledger.role !== 'viewer'
-  const showDrafts = () => {
-    setPreview(true)
-    setOpenMobile(false)
+  const showPanel = (panel: ChatPanel) => {
+    setPreview(panel)
+    if (panel) setOpenMobile(false)
   }
-  const chat = useLedgerChat(ledger.id, ledger.operating_currency, showDrafts, done => {
+  const chat = useLedgerChat(ledger.id, ledger.operating_currency, showPanel, done => {
     setRefresh(v => v + 1)
     if (done) setPreview(false)
   })
+  useEffect(() => {
+    if (chat.automatic) setPreview(current => current === 'review' ? false : current)
+  }, [chat.automatic])
   useEffect(() => {
     setPreview(false)
     setOpenMobile(false)
@@ -64,7 +71,7 @@ function Studio({ ledger }: { ledger: Ledger }) {
   )
   return (
     <>
-      {canWrite && <ChatSidebar ledgerId={ledger.id} chat={chat} preview={showDrafts} />}
+      {canWrite && <ChatSidebar model={model} ledgerId={ledger.id} chat={chat} preview={showPanel} />}
       <SidebarInset className="min-w-0 overflow-hidden">
         <header className="flex h-12 shrink-0 items-center gap-1 border-b bg-card px-2 sm:gap-3 sm:px-4">
           {canWrite && (!open || isMobile) && <SidebarTrigger title="打开对话栏" />}
@@ -83,30 +90,39 @@ function Studio({ ledger }: { ledger: Ledger }) {
           </div>
         </header>
         <nav aria-label="显示面板" className="flex shrink-0 items-center overflow-x-auto border-b bg-card px-1 sm:px-3">
-          {canWrite && <button className={tab(preview)} aria-pressed={preview} onClick={showDrafts}>
-            <FilePenLine className="size-3.5" />草稿
-            {!!chat.drafts.length && <span className="rounded bg-primary px-1.5 text-[11px] text-primary-foreground">{chat.drafts.length}</span>}
+          {chat.query && <button className={tab(preview === 'query')} aria-pressed={preview === 'query'} onClick={() => setPreview('query')}>查询结果</button>}
+          {canWrite && !chat.automatic && <button className={tab(preview === 'review')} aria-pressed={preview === 'review'} onClick={() => showPanel('review')}>
+            <FilePenLine className="size-3.5" />确认区
+            {!!chat.pending && <span className="rounded bg-primary px-1.5 text-[11px] text-primary-foreground">{chat.pending}</span>}
           </button>}
           {panels.map(([path, name]) => (
             <NavLink key={path} to={base + '/' + path} onClick={() => setPreview(false)} className={({ isActive }) => tab(!preview && isActive)}>
-              {path === 'ai' && <Sparkles className="size-3.5" />}{name}
+              {name}
             </NavLink>
           ))}
         </nav>
         {chat.result && !preview && <p role="status" className="bg-accent px-4 py-2 text-xs text-accent-foreground">
-          成功入账 {chat.result.created} 笔{chat.result.failed.length > 0 && '，还有未完成的草稿'}
+          成功入账 {chat.result.created} 笔{chat.result.failed.length > 0 && '，还有未完成的交易'}
         </p>}
         {preview && (
           <div className="min-h-0 flex-1 overflow-auto p-3 pb-20 sm:p-5">
-            <DraftPanel chat={chat} />
+            {preview === 'query' && chat.query && <QueryResults {...chat.query} currency={ledger.operating_currency} />}
+            {preview === 'review' && !chat.automatic && (
+              <section className="space-y-4">
+                <h1 className="text-base font-semibold">确认区 <span className="text-xs font-normal text-muted-foreground">{chat.pending} 项待确认</span></h1>
+                {!chat.pending && <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">暂无待确认内容。通过对话记账或开户后，在这里核对并提交。</p>}
+                {!!chat.opening.rows.length && <AccountBatch batch={chat.opening} disabled={chat.busy || chat.creating} />}
+                {!!chat.drafts.length && <DraftPanel chat={chat} />}
+              </section>
+            )}
           </div>
         )}
-        <div hidden={preview} className="studio-panel min-h-0 flex-1 overflow-auto px-3 py-3 pb-20 md:px-5 md:py-4">
-          <Outlet key={/\/(dashboard|transactions|accounts|stats)$/.test(location.pathname) ? refresh : undefined} context={ledger} />
+        <div hidden={!!preview} className="studio-panel min-h-0 flex-1 overflow-auto px-3 py-3 pb-20 md:px-5 md:py-4">
+          <Outlet key={/\/(dashboard|transactions|accounts|stats)$/.test(location.pathname) ? refresh : undefined} context={panelContext} />
         </div>
         {canWrite && <button type="button" onClick={() => setOpenMobile(true)}
           className="absolute right-4 bottom-4 flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-medium text-primary-foreground shadow-md md:hidden">
-          <MessagesSquare className="size-4" />{chat.busy ? '整理中…' : 'AI 记账'}
+          <MessagesSquare className="size-4" />{chat.busy ? '整理中…' : 'AI 对话'}
         </button>}
       </SidebarInset>
     </>

@@ -146,6 +146,7 @@ var migrations = []string{
 	DROP TABLE local_admin;
 	CREATE UNIQUE INDEX one_admin ON users(is_admin) WHERE is_admin=1;
 	CREATE UNIQUE INDEX local_login ON users(github_login) WHERE password_hash IS NOT NULL;`,
+	`CREATE TABLE ai_settings (id INTEGER PRIMARY KEY CHECK(id=1), provider TEXT, model TEXT, base_url TEXT, api_key TEXT);`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
