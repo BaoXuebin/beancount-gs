@@ -75,7 +75,7 @@ pnpm dev        # http://localhost:5173，/api 代理到后端
 **API 文档**：后端启动后 `GET /api/v2/openapi.json` 返回契约；原型中的调试页见
 `prototype/pages/api-docs.html`。
 
-**Agent 接入（MCP）**：在「设置 → 集成与 MCP」创建 API Key 后，配置到 Claude Code / Cursor：
+**Agent 接入（MCP）**：在 Studio 顶栏「MCP 连接」创建 API Key 后，配置到 Claude Code / Cursor：
 
 ```json
 {

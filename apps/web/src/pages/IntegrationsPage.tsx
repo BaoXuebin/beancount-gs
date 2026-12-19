@@ -30,7 +30,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { request } from '@/api/client'
+import { API_BASE, request } from '@/api/client'
 import { useFetch } from '@/api/useFetch'
 import type { ApiKey } from '@/api/types'
 import { LoadingHint } from '@/components/LoadingHint'
@@ -60,7 +60,7 @@ export function IntegrationsPage() {
   const [secret, setSecret] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
 
-  const mcpUrl = `${window.location.origin}/mcp`
+  const mcpUrl = new URL(API_BASE.replace(/\/$/, '') + '/mcp', window.location.origin).href
   const configJson = JSON.stringify(
     {
       mcpServers: {
@@ -115,7 +115,7 @@ export function IntegrationsPage() {
       {keys.loading && <LoadingHint className="mb-2" />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">集成与 MCP</h1>
+          <h1 className="text-base font-semibold">MCP 连接</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             通过 MCP / API 让 Agent（Claude、Cursor 等）接入账本
           </p>
@@ -130,21 +130,20 @@ export function IntegrationsPage() {
         </div>
       </div>
 
-      {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
+      {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
 
-      <Card className="mt-4">
+      <Card className="mt-3">
         <CardHeader>
           <CardTitle className="text-base">MCP Server</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-1.5 text-sm">
           <div className="flex items-center gap-2">
-            状态
-            <Badge variant="secondary">运行中</Badge>
+            <Badge variant="secondary">Streamable HTTP</Badge> Bearer API Key
           </div>
           <div>
-            地址 <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{mcpUrl}</code>
+            地址 <code className="break-all rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{mcpUrl}</code>
           </div>
-          <div>传输：Streamable HTTP（Bearer API Key 认证）</div>
+          <p className="text-xs text-muted-foreground">复制配置后，用你的密钥替换 &lt;API_KEY&gt;。密钥可访问当前用户拥有权限的账本。</p>
           <div className="mt-2 flex gap-2">
             <button
               type="button"
@@ -163,7 +162,7 @@ export function IntegrationsPage() {
         </CardContent>
       </Card>
 
-      <Card className="mt-4">
+      <Card className="mt-3">
         <CardHeader>
           <CardTitle className="text-base">暴露的工具</CardTitle>
           <CardDescription>工具权限继承当前用户角色：viewer 只读，editor 可写，owner 可管理</CardDescription>
@@ -194,7 +193,7 @@ export function IntegrationsPage() {
         </CardContent>
       </Card>
 
-      <Card className="mt-4">
+      <Card className="mt-3">
         <CardHeader>
           <CardTitle className="text-base">API Keys（Agent 接入凭据）</CardTitle>
           <CardDescription>权限范围：read-only / read-write / ai；密钥仅创建时显示一次</CardDescription>
@@ -248,7 +247,7 @@ export function IntegrationsPage() {
         </CardContent>
       </Card>
 
-      <Card className="mt-4">
+      <Card className="mt-3">
         <CardHeader>
           <CardTitle className="text-base">接入示例</CardTitle>
           <CardDescription>适用于 Claude Code / Cursor 等支持 MCP 的 Agent</CardDescription>

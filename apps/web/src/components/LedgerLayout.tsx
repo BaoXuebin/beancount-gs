@@ -1,155 +1,114 @@
 import { useEffect, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation, useParams } from 'react-router-dom'
+import { ChevronsUpDown, FilePenLine, MessagesSquare, PlugZap, Settings, Sparkles } from 'lucide-react'
 import { useAuth } from '@/auth/AuthContext'
-import { Brand } from '@/components/Brand'
-import { NavLink, Outlet, useParams } from 'react-router-dom'
-import {
-  BarChart3,
-  CalendarDays,
-  FileCode,
-  LayoutDashboard,
-  ListOrdered,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Settings,
-  Sparkles,
-  Upload,
-  Wallet,
-} from 'lucide-react'
-import { Skeleton } from '@/components/ui/skeleton'
-import { UserMenu } from '@/components/UserMenu'
-import { Breadcrumb } from '@/components/Breadcrumb'
 import { useFetch } from '@/api/useFetch'
 import type { Ledger } from '@/api/types'
 import { cn } from '@/lib/utils'
+import { SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from '@/components/ui/sidebar'
+import { Skeleton } from '@/components/ui/skeleton'
+import { UserMenu } from './UserMenu'
+import { ChatSidebar } from './ChatSidebar'
+import { DraftPanel } from './DraftPanel'
+import { useLedgerChat } from './useLedgerChat'
 
-const navItems = [
-  { to: 'dashboard', label: '仪表盘', desc: '资产与月度概览', icon: LayoutDashboard },
-  { to: 'transactions', label: '交易', desc: '流水 / 记账 / 筛选', icon: ListOrdered },
-  { to: 'accounts', label: '账户', desc: '持仓与余额', icon: Wallet },
-  { to: 'stats', label: '统计', desc: '趋势 / 占比 / 桑基', icon: BarChart3 },
-  { to: 'import', label: '导入', desc: '账单 CSV 导入', icon: Upload },
-  { to: 'events', label: '事件', desc: '时间线', icon: CalendarDays },
-  { to: 'source', label: '源文件', desc: 'bean 文件编辑', icon: FileCode },
-  { to: 'ai', label: 'AI 助手', desc: '自然语言记账 / 问答', icon: Sparkles },
-  { to: 'settings', label: '设置', desc: '账本与成员', icon: Settings },
+const panels = [
+  ['dashboard', '概览'], ['transactions', '流水'], ['accounts', '账户'], ['stats', '分析'], ['ai', 'AI 助手'],
 ]
-
-const sidebarCollapsedKey = 'beancount-gs.sidebar.collapsed'
-
-function initialSidebarCollapsed(): boolean {
-  try {
-    return localStorage.getItem(sidebarCollapsedKey) === '1'
-  } catch {
-    return false
-  }
-}
 
 export function LedgerLayout() {
   const { ledgerId = '' } = useParams()
-  const ledger = useFetch<Ledger>(`/ledgers/${ledgerId}`)
   const { user } = useAuth()
+  const ledger = useFetch<Ledger>('/ledgers/' + ledgerId)
   useEffect(() => {
     if (!user || ledger.data?.id !== ledgerId || ledger.error) return
     try { localStorage.setItem('beanly.lastLedger.' + user.id, ledgerId) } catch { /* storage disabled */ }
   }, [user, ledger.data, ledger.error, ledgerId])
-  const [collapsed, setCollapsed] = useState(initialSidebarCollapsed)
 
-  const toggleSidebar = () => {
-    setCollapsed((prev) => {
-      const next = !prev
-      try {
-        localStorage.setItem(sidebarCollapsedKey, next ? '1' : '0')
-      } catch {
-        // 忽略存储失败（如隐私模式）
-      }
-      return next
-    })
-  }
-
-  return (
-    <div className="flex min-h-screen flex-col lg:h-screen lg:overflow-hidden">
-      {/* 顶部栏：左侧账本信息 + 返回账本列表，右侧用户 */}
-      <header className="sticky top-0 z-10 border-b bg-background/80 backdrop-blur">
-        <div className="flex w-full items-center justify-between gap-3 px-4 py-2.5">
-          <div className="flex min-w-0 items-center gap-2">
-            <Brand />
-            <Breadcrumb
-              items={[
-                { label: '切换账本', to: '/ledgers' },
-                { label: ledger.data?.name ?? (ledger.loading ? '加载中…' : '账本') },
-              ]}
-            />
-            {ledger.loading ? (
-              <Skeleton className="h-3 w-24 shrink-0" />
-            ) : ledger.data ? (
-              <span className="hidden shrink-0 border-l pl-2 text-xs text-muted-foreground sm:inline">
-                本位币 {ledger.data.operating_currency} · 修订 #{ledger.data.revision}
-              </span>
-            ) : null}
-          </div>
-          <UserMenu align="end" />
-        </div>
-      </header>
-
-      <div className="flex w-full flex-1 flex-col gap-6 px-4 py-6 lg:min-h-0 lg:flex-row lg:overflow-hidden">
-        <aside className={cn('w-full shrink-0', collapsed ? 'lg:w-14' : 'lg:w-52')}>
-          <div className={cn('hidden lg:flex', collapsed ? 'justify-center' : 'justify-end')}>
-            <button
-              type="button"
-              onClick={toggleSidebar}
-              aria-label={collapsed ? '展开侧栏' : '折叠侧栏'}
-              title={collapsed ? '展开侧栏' : '折叠侧栏'}
-              className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            >
-              {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
-            </button>
-          </div>
-          <nav
-            className={cn(
-              'flex flex-wrap gap-1 lg:flex-col',
-              !collapsed && 'lg:pr-1',
-            )}
-          >
-            {navItems.map((item) => (
-              <NavLink
-                key={item.to}
-                to={`/ledgers/${ledgerId}/${item.to}`}
-                title={`${item.label} · ${item.desc}`}
-                className={({ isActive }) =>
-                  cn(
-                    'relative flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground',
-                    isActive && 'bg-primary/10 font-medium text-primary hover:bg-primary/10 hover:text-primary',
-                    collapsed && 'lg:justify-center lg:px-0',
-                  )
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    <span
-                      className={cn(
-                        'absolute top-1/2 left-0 h-4 w-0.5 -translate-y-1/2 rounded-full bg-primary transition-opacity',
-                        isActive ? 'opacity-100' : 'opacity-0',
-                      )}
-                    />
-                    <item.icon className="size-4 shrink-0" />
-                    {!collapsed && (
-                      <span className="flex flex-col">
-                        <span>{item.label}</span>
-                        <span className="hidden text-[10px] text-muted-foreground/70 lg:inline">
-                          {item.desc}
-                        </span>
-                      </span>
-                    )}
-                  </>
-                )}
-              </NavLink>
-            ))}
-          </nav>
-        </aside>
-        <main className="min-w-0 flex-1 lg:overflow-y-auto lg:pr-1">
-          <Outlet />
-        </main>
-      </div>
+  if (ledger.error) return (
+    <div role="alert" className="m-6 rounded-xl border bg-card p-6">
+      <p>{ledger.error}</p><Link className="text-primary underline" to="/ledgers">返回账本列表</Link>
     </div>
+  )
+  if (ledger.data?.id !== ledgerId) return <Skeleton className="m-5 h-44" />
+  return (
+    <SidebarProvider key={ledgerId} className="h-dvh min-h-0 overflow-hidden">
+      <Studio ledger={ledger.data} />
+    </SidebarProvider>
+  )
+}
+
+function Studio({ ledger }: { ledger: Ledger }) {
+  const base = '/ledgers/' + ledger.id
+  const location = useLocation()
+  const { isMobile, open, setOpenMobile } = useSidebar()
+  const [preview, setPreview] = useState(false)
+  const [refresh, setRefresh] = useState(0)
+  const canWrite = ledger.role !== 'viewer'
+  const showDrafts = () => {
+    setPreview(true)
+    setOpenMobile(false)
+  }
+  const chat = useLedgerChat(ledger.id, ledger.operating_currency, showDrafts, done => {
+    setRefresh(v => v + 1)
+    if (done) setPreview(false)
+  })
+  useEffect(() => {
+    setPreview(false)
+    setOpenMobile(false)
+  }, [location.pathname, setOpenMobile])
+
+  const tab = (active: boolean) => cn(
+    'inline-flex h-10 shrink-0 items-center gap-1.5 border-b-2 px-3 text-[13px] font-medium transition-colors',
+    active ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground',
+  )
+  return (
+    <>
+      {canWrite && <ChatSidebar ledgerId={ledger.id} chat={chat} preview={showDrafts} />}
+      <SidebarInset className="min-w-0 overflow-hidden">
+        <header className="flex h-12 shrink-0 items-center gap-1 border-b bg-card px-2 sm:gap-3 sm:px-4">
+          {canWrite && (!open || isMobile) && <SidebarTrigger title="打开对话栏" />}
+          {!canWrite && <img src="/beanly.svg" alt="豆记" width="25" height="25" />}
+          <Link to="/ledgers" title="切换账本" className="flex min-w-0 items-center gap-1 rounded-md px-1.5 py-1 text-sm font-medium hover:bg-muted">
+            <span className="truncate">{ledger.name}</span><ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" />
+          </Link>
+          <span className="hidden shrink-0 text-xs text-muted-foreground lg:inline">{ledger.operating_currency} · {canWrite ? '可编辑' : '只读'}</span>
+          <div className="ml-auto flex shrink-0 items-center gap-1">
+            <NavLink to={base + '/settings/integrations'} onClick={() => setPreview(false)}
+              className="flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-accent aria-[current=page]:bg-accent">
+              <PlugZap className="size-4" /> MCP <span className="hidden sm:inline">连接</span>
+            </NavLink>
+            <Link to={base + '/settings'} onClick={() => setPreview(false)} aria-label="设置" className="rounded-md p-2 text-muted-foreground hover:bg-muted"><Settings className="size-4" /></Link>
+            <UserMenu align="end" />
+          </div>
+        </header>
+        <nav aria-label="显示面板" className="flex shrink-0 items-center overflow-x-auto border-b bg-card px-1 sm:px-3">
+          {canWrite && <button className={tab(preview)} aria-pressed={preview} onClick={showDrafts}>
+            <FilePenLine className="size-3.5" />草稿
+            {!!chat.drafts.length && <span className="rounded bg-primary px-1.5 text-[11px] text-primary-foreground">{chat.drafts.length}</span>}
+          </button>}
+          {panels.map(([path, name]) => (
+            <NavLink key={path} to={base + '/' + path} onClick={() => setPreview(false)} className={({ isActive }) => tab(!preview && isActive)}>
+              {path === 'ai' && <Sparkles className="size-3.5" />}{name}
+            </NavLink>
+          ))}
+        </nav>
+        {chat.result && !preview && <p role="status" className="bg-accent px-4 py-2 text-xs text-accent-foreground">
+          成功入账 {chat.result.created} 笔{chat.result.failed.length > 0 && '，还有未完成的草稿'}
+        </p>}
+        {preview && (
+          <div className="min-h-0 flex-1 overflow-auto p-3 pb-20 sm:p-5">
+            <DraftPanel chat={chat} />
+          </div>
+        )}
+        <div hidden={preview} className="studio-panel min-h-0 flex-1 overflow-auto px-3 py-3 pb-20 md:px-5 md:py-4">
+          <Outlet key={/\/(dashboard|transactions|accounts|stats)$/.test(location.pathname) ? refresh : undefined} context={ledger} />
+        </div>
+        {canWrite && <button type="button" onClick={() => setOpenMobile(true)}
+          className="absolute right-4 bottom-4 flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-medium text-primary-foreground shadow-md md:hidden">
+          <MessagesSquare className="size-4" />{chat.busy ? '整理中…' : 'AI 记账'}
+        </button>}
+      </SidebarInset>
+    </>
   )
 }

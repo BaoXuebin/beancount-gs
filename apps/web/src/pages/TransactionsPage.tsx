@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type KeyboardEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { Eye, Loader2, Pencil, RefreshCw, Sparkles, Trash2, type LucideIcon } from 'lucide-react'
+import { useParams, useSearchParams, useOutletContext } from 'react-router-dom'
+import { Eye, Loader2, Pencil, RefreshCw, Trash2, type LucideIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -34,13 +34,13 @@ import {
 } from '@/components/ui/table'
 import { ApiError, request } from '@/api/client'
 import { useFetch } from '@/api/useFetch'
-import type { Ledger, Transaction, TransactionListResponse, TransactionTemplate } from '@/api/types'
+import type { Ledger, Transaction, TransactionListResponse } from '@/api/types'
 import { cn } from '@/lib/utils'
 import { ACCOUNT_TYPE_META, accountIcon, type AccountType } from '@/lib/accountMeta'
 import { TransactionViewDialog } from '@/components/TransactionViewDialog'
 import { TransactionEditDialog } from '@/components/TransactionEditDialog'
-import { TemplatesDialog } from '@/components/TemplatesDialog'
-import { AiRecordDialog } from '@/components/AiRecordDialog'
+import { RecordActions } from '@/components/RecordActions'
+import { transactionSummary } from '@/lib/transactionSummary'
 
 const PAGE_SIZE = 10000
 
@@ -60,12 +60,6 @@ const ACCOUNT_TYPE_TABS = [
 function currentMonth(): string {
   const now = new Date()
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-}
-
-function amountSummary(t: Transaction): string {
-  const withUnits = t.postings.find((p) => p.units != null)
-  if (!withUnits?.units) return ''
-  return `${withUnits.units.number} ${withUnits.units.currency}`
 }
 
 /** 取交易的代表性账户：优先支出腿，其次收入腿，最后第一条分录。 */
@@ -91,14 +85,16 @@ function TransactionIcon({ t }: { t: Transaction }) {
 
 export function TransactionsPage() {
   const { ledgerId = '' } = useParams()
+  const [params] = useSearchParams()
+  const selected = params.get('month') ?? ''
+  const initial = /^\d{4}-(0[1-9]|1[0-2])$/.test(selected) ? selected : currentMonth()
   const [q, setQ] = useState('')
-  const [month, setMonth] = useState(currentMonth())
   const [account, setAccount] = useState('')
   const [accountType, setAccountType] = useState('')
   const [tag, setTag] = useState('')
   const [filters, setFilters] = useState({
     q: '',
-    month: currentMonth(),
+    month: initial,
     account: '',
     accountType: '',
     tag: '',
@@ -107,22 +103,18 @@ export function TransactionsPage() {
   const [deleting, setDeleting] = useState<Transaction | null>(null)
   const [viewing, setViewing] = useState<Transaction | null>(null)
   const [editing, setEditing] = useState<Transaction | null>(null)
-  const [templatesOpen, setTemplatesOpen] = useState(false)
-  const [createOpen, setCreateOpen] = useState(false)
-  const [createInitial, setCreateInitial] = useState<TransactionTemplate | null>(null)
-  const [aiOpen, setAiOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const [reloadKey, setReloadKey] = useState(0)
-  const ledger = useFetch<Ledger>(`/ledgers/${ledgerId}`)
-  const months = useFetch<string[]>(`/ledgers/${ledgerId}/months`)
+  const ledger = useOutletContext<Ledger>()
+  const months = useFetch<string[]>(`/ledgers/${ledgerId}/months`, undefined, reloadKey)
+  const canWrite = ledger.role === 'owner' || ledger.role === 'editor'
+  const refresh = () => {
+    setReloadKey(k => k + 1)
+  }
 
-  // 实际生效月份：默认当月，但当月无交易时回退到最近有交易的月份（纯派生，避免二次请求）
-  const resolvedMonth =
-    months.data && filters.month === currentMonth() && !months.data.includes(filters.month)
-      ? (months.data[0] ?? filters.month)
-      : filters.month
+  const resolvedMonth = filters.month
 
   const query = useCallback(() => {
     const params = new URLSearchParams()
@@ -143,17 +135,14 @@ export function TransactionsPage() {
     return params.toString()
   }, [filters, resolvedMonth])
 
-  // 等月份列表就绪后再请求交易，保证首次请求就带正确筛选
-  const url = months.data
-    ? `/ledgers/${ledgerId}/transactions?${query()}`
-    : null
+  const url = `/ledgers/${ledgerId}/transactions?${query()}`
   // 通过 key 变化触发 useFetch 重新请求，避免本地缓存
   const txns = useFetch<TransactionListResponse>(url, undefined, reloadKey)
 
   const applyFilters = () => {
     setFilters({
       q: q.trim(),
-      month,
+      month: resolvedMonth,
       account: account.trim(),
       accountType,
       tag: tag.trim(),
@@ -174,14 +163,15 @@ export function TransactionsPage() {
   // 月份按年份分组（months.data 倒序，分组保持顺序）
   const monthGroups = useMemo(() => {
     const groups: Array<{ year: string; months: string[] }> = []
-    for (const m of months.data ?? []) {
+    const available = new Set([currentMonth(), initial, ...(months.data ?? [])])
+    for (const m of [...available].sort().reverse()) {
       const year = m.slice(0, 4)
       const last = groups[groups.length - 1]
       if (last && last.year === year) last.months.push(m)
       else groups.push({ year, months: [m] })
     }
     return groups
-  }, [months.data])
+  }, [months.data, initial])
 
   const confirmDelete = async () => {
     if (!deleting) return
@@ -195,12 +185,12 @@ export function TransactionsPage() {
         revision: rev.revision,
       })
       setDeleting(null)
-      setReloadKey((k) => k + 1)
+      refresh()
     } catch (err) {
       if (err instanceof ApiError && err.code === 'LEDGER_STALE') {
         setConflict(`账本已被他人修改（409），当前修订号 ${(err.details as { current_revision?: number })?.current_revision ?? '?'}`)
         setDeleting(null)
-        setReloadKey((k) => k + 1)
+        refresh()
       } else {
         setError(err instanceof Error ? err.message : String(err))
       }
@@ -213,40 +203,12 @@ export function TransactionsPage() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">交易</h1>
+          <h1 className="text-base font-semibold">流水</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            共 {txns.data?.total ?? 0} 笔 · 修订 #{ledger.data?.revision ?? 0}
+            共 {txns.data?.total ?? 0} 笔
           </p>
         </div>
-        <div className="flex gap-2">
-          <Link to={`/ledgers/${ledgerId}/import`} className={buttonVariants({ variant: 'outline' })}>
-            导入
-          </Link>
-          <button
-            type="button"
-            className={buttonVariants({ variant: 'outline' })}
-            onClick={() => setTemplatesOpen(true)}
-          >
-            模板
-          </button>
-          <button
-            type="button"
-            className={buttonVariants({ variant: 'outline' })}
-            onClick={() => setAiOpen(true)}
-          >
-            <Sparkles /> AI 记录
-          </button>
-          <button
-            type="button"
-            className={buttonVariants()}
-            onClick={() => {
-              setCreateInitial(null)
-              setCreateOpen(true)
-            }}
-          >
-            记一笔
-          </button>
-        </div>
+        {canWrite && <RecordActions ledgerId={ledgerId} onSaved={refresh} />}
       </div>
 
       {conflict && (
@@ -257,7 +219,7 @@ export function TransactionsPage() {
             className={buttonVariants({ variant: 'outline', size: 'sm' })}
             onClick={() => {
               setConflict(null)
-              setReloadKey((k) => k + 1)
+              refresh()
             }}
           >
             <RefreshCw /> 刷新
@@ -265,8 +227,8 @@ export function TransactionsPage() {
         </div>
       )}
 
-      <Card className="mt-4">
-        <CardContent className="pt-4">
+      <Card className="mt-3">
+        <CardContent className="pt-0">
           <div className="flex flex-wrap items-end gap-2">
             <div className="grid gap-1">
               <Label>搜索</Label>
@@ -282,7 +244,7 @@ export function TransactionsPage() {
             <Label>月份</Label>
             <Select
               value={resolvedMonth || ALL_MONTHS}
-              onValueChange={(value) => value != null && setMonth(value === ALL_MONTHS ? '' : value)}
+              onValueChange={(value) => value != null && setFilters(f => ({ ...f, month: value === ALL_MONTHS ? '' : value }))}
             >
               <SelectTrigger className="w-32">
                 {/* 弹层未打开时 Item 未注册，需手动映射哨兵值的回显文案 */}
@@ -341,12 +303,11 @@ export function TransactionsPage() {
               className={buttonVariants({ variant: 'ghost' })}
               onClick={() => {
                 setQ('')
-                setMonth(currentMonth())
                 setAccount('')
                 setAccountType('')
                 setTag('')
                 setFilters({ q: '', month: currentMonth(), account: '', accountType: '', tag: '' })
-                setReloadKey((k) => k + 1)
+                refresh()
               }}
             >
               清除
@@ -356,7 +317,7 @@ export function TransactionsPage() {
         </CardContent>
       </Card>
 
-      <Card className="mt-4">
+      <Card className="mt-3">
         <CardContent className="pt-4">
           <div className="mb-3 flex w-fit flex-wrap gap-1 rounded-lg border bg-muted/40 p-1">
             {ACCOUNT_TYPE_TABS.map((t) => (
@@ -377,13 +338,13 @@ export function TransactionsPage() {
           </div>
           {error && <p className="mb-3 text-sm text-destructive">{error}</p>}
           {txns.error && <p className="text-sm text-destructive">加载失败：{txns.error}</p>}
-          <Table className="table-fixed">
+          <Table className="min-w-[570px] table-fixed">
             <TableHeader>
               <TableRow>
                 <TableHead className="w-[44px]"><span className="sr-only">类型</span></TableHead>
                 <TableHead className="w-[88px]">日期</TableHead>
                 <TableHead>收款方 / 描述 / 标签</TableHead>
-                <TableHead className="w-[104px] text-right">金额</TableHead>
+                <TableHead className="w-[150px] text-right">金额</TableHead>
                 <TableHead className="w-[108px] text-right">操作</TableHead>
               </TableRow>
             </TableHeader>
@@ -422,7 +383,7 @@ export function TransactionsPage() {
                     </div>
                   </TableCell>
                   <TableCell className="align-top whitespace-nowrap text-right font-mono">
-                    {amountSummary(t) || '-'}
+                    {transactionSummary(t).amount}
                   </TableCell>
                   <TableCell className="align-top whitespace-nowrap text-right">
                     <div className="flex justify-end gap-1">
@@ -435,6 +396,7 @@ export function TransactionsPage() {
                         <Eye />
                         <span className="sr-only">查看</span>
                       </button>
+                      {canWrite && <>
                       <button
                         type="button"
                         title="编辑"
@@ -453,6 +415,7 @@ export function TransactionsPage() {
                         <Trash2 />
                         <span className="sr-only">删除</span>
                       </button>
+                      </>}
                     </div>
                   </TableCell>
                 </TableRow>
@@ -498,14 +461,14 @@ export function TransactionsPage() {
         onOpenChange={(open) => !open && setViewing(null)}
         ledgerId={ledgerId}
         transaction={viewing}
-        onEdit={(t) => {
+        onEdit={canWrite ? (t) => {
           setViewing(null)
           setEditing(t)
-        }}
-        onDeleted={() => {
+        } : undefined}
+        onDeleted={canWrite ? () => {
           setViewing(null)
-          setReloadKey((k) => k + 1)
-        }}
+          refresh()
+        } : undefined}
       />
       <TransactionEditDialog
         open={editing != null}
@@ -514,38 +477,11 @@ export function TransactionsPage() {
         transactionId={editing?.id}
         onSaved={() => {
           setEditing(null)
-          setReloadKey((k) => k + 1)
+          refresh()
         }}
       />
 
-      <TemplatesDialog
-        open={templatesOpen}
-        onOpenChange={setTemplatesOpen}
-        ledgerId={ledgerId}
-        onUse={(template) => {
-          setCreateInitial(template)
-          setCreateOpen(true)
-        }}
-      />
 
-      <TransactionEditDialog
-        open={createOpen}
-        onOpenChange={(open) => !open && setCreateOpen(false)}
-        ledgerId={ledgerId}
-        initial={createInitial}
-        onSaved={() => {
-          setCreateOpen(false)
-          setCreateInitial(null)
-          setReloadKey((k) => k + 1)
-        }}
-      />
-
-      <AiRecordDialog
-        open={aiOpen}
-        onOpenChange={setAiOpen}
-        ledgerId={ledgerId}
-        onCreated={() => setReloadKey((k) => k + 1)}
-      />
     </div>
   )
 }

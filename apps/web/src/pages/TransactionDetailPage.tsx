@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useOutletContext } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
 import {
   Dialog,
@@ -12,7 +12,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError, request } from '@/api/client'
 import { useFetch } from '@/api/useFetch'
-import type { Transaction } from '@/api/types'
+import type { Ledger, Transaction } from '@/api/types'
 import { cn } from '@/lib/utils'
 import { LoadingHint } from '@/components/LoadingHint'
 import { TransactionDetailBody } from '@/components/TransactionDetailBody'
@@ -20,6 +20,7 @@ import { TransactionDetailBody } from '@/components/TransactionDetailBody'
 export function TransactionDetailPage() {
   const { ledgerId = '', transactionId = '' } = useParams()
   const navigate = useNavigate()
+  const { role } = useOutletContext<Ledger>()
   const txn = useFetch<Transaction>(`/ledgers/${ledgerId}/transactions/${transactionId}`)
   const raw = useFetch<string>(`/ledgers/${ledgerId}/transactions/${transactionId}/raw`)
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -75,6 +76,7 @@ export function TransactionDetailPage() {
           <Link to={`/ledgers/${ledgerId}/transactions`} className={buttonVariants({ variant: 'outline' })}>
             返回
           </Link>
+          {role !== 'viewer' && <>
           <Link
             to={`/ledgers/${ledgerId}/transactions/${transactionId}/edit`}
             className={buttonVariants({ variant: 'outline' })}
@@ -88,6 +90,7 @@ export function TransactionDetailPage() {
           >
             删除
           </button>
+          </>}
         </div>
       </div>
 

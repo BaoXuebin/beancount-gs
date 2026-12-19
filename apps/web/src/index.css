@@ -19,12 +19,6 @@ body {
   min-height: 100vh;
 }
 
-@media (prefers-color-scheme: dark) {
-  body {
-    background: #151518;
-    color: #f2f2f5;
-  }
-}
 
 @theme inline {
   --font-heading: var(--font-sans);

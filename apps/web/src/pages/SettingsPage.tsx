@@ -111,6 +111,14 @@ export function SettingsPage() {
       {ledger.error && <p className="mt-6 text-sm text-destructive">加载失败：{ledger.error}</p>}
       {l && (
         <>
+          <nav aria-label="账本工具" className="mt-5 flex flex-wrap gap-2">
+            {[
+              ['ai', 'AI 助手'], ['currencies', '货币'], ['account-types', '账户类型'],
+              ['templates', '交易模板'], ['source', '源文件'], ['events', '事件'],
+            ].map(([path, label]) => (
+              <Link key={path} to={'/ledgers/' + ledgerId + '/' + path} className={buttonVariants({ variant: 'outline' })}>{label}</Link>
+            ))}
+          </nav>
           <Card className="mt-6">
             <CardHeader>
               <CardTitle className="text-base">账本设置</CardTitle>

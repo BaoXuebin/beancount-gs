@@ -1,175 +1,162 @@
-import { useMemo } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { ArrowRight, Sparkles } from 'lucide-react'
-import { buttonVariants } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Skeleton } from '@/components/ui/skeleton'
+import { useState } from 'react'
+import { Link, useOutletContext } from 'react-router-dom'
+import { ArrowRight, ArrowDownLeft, ArrowUpRight, Eye, EyeOff, ReceiptText, ShieldAlert } from 'lucide-react'
+import type { InsightsResponse, Ledger, StatsPoint, TransactionListResponse } from '@/api/types'
 import { useFetch } from '@/api/useFetch'
-import type { InsightsResponse, Ledger, Transaction, TransactionListResponse } from '@/api/types'
+import { RecordActions } from '@/components/RecordActions'
+import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
-import { LoadingHint } from '@/components/LoadingHint'
+import { transactionSummary } from '@/lib/transactionSummary'
 
-function currentMonth(): string {
+const money = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+function lastSixMonths() {
   const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+  return Array.from({ length: 6 }, (_, i) => {
+    const date = new Date(now.getFullYear(), now.getMonth() - 5 + i, 1)
+    return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0')
+  })
 }
 
-function amountSummary(t: Transaction): string {
-  const withUnits = t.postings.find((p) => p.units != null)
-  if (!withUnits?.units) return ''
-  const n = Number(withUnits.units.number)
-  return `${n > 0 ? '+' : ''}${withUnits.units.number} ${withUnits.units.currency}`
+function monthlyAmount(points: StatsPoint[] | null, month: string) {
+  return Number(points?.find(p => p.date === month)?.amount ?? 0)
 }
 
 export function DashboardPage() {
-  const { ledgerId = '' } = useParams()
-  const month = currentMonth()
-
-  const ledger = useFetch<Ledger>(`/ledgers/${ledgerId}`)
-  const totals = useFetch<Record<string, string>>(`/ledgers/${ledgerId}/stats/total?month=${month}`)
-  const recent = useFetch<TransactionListResponse>(
-    `/ledgers/${ledgerId}/transactions?limit=5&order=desc`,
-  )
-  const insights = useFetch<InsightsResponse>(`/ledgers/${ledgerId}/ai/insights`)
-
-  const metrics = useMemo(() => {
-    const t = totals.data ?? {}
-    const income = Number(t.Income ?? 0)
-    const expense = Number(t.Expenses ?? 0)
-    return [
-      { label: '总资产', value: t.Assets ?? '0', note: '按本位币折算' },
-      { label: `本月收入（${month}）`, value: String(income), note: month },
-      { label: `本月支出（${month}）`, value: String(expense), note: month },
-      { label: '本月结余', value: String(income + expense), note: '收入 - 支出' },
-    ]
-  }, [totals.data, month])
-
-  const trendMax = Math.max(
-    1,
-    ...(recent.data?.items ?? []).map((t) => Math.abs(Number(t.postings[0]?.units?.number ?? 0))),
-  )
+  const ledger = useOutletContext<Ledger>()
+  const base = '/ledgers/' + ledger.id
+  const [months] = useState(lastSixMonths)
+  const [selected, setSelected] = useState(5)
+  const [hidden, setHidden] = useState(false)
+  const [revision, setRevision] = useState(0)
+  const month = months[selected]
+  const balance = useFetch<Record<string, string>>(base + '/stats/total', undefined, revision)
+  const income = useFetch<StatsPoint[]>(base + '/stats/account-trend?type=month&account=Income', undefined, revision)
+  const expense = useFetch<StatsPoint[]>(base + '/stats/account-trend?type=month&account=Expenses', undefined, revision)
+  const series = months.map(date => ({
+    date,
+    income: -monthlyAmount(income.data, date),
+    expense: monthlyAmount(expense.data, date),
+  }))
+  const current = series[selected]
+  const max = Math.max(1, ...series.flatMap(p => [Math.abs(p.income), Math.abs(p.expense)]))
+  const assets = Number(balance.data?.Assets ?? 0)
+  const liabilities = -Number(balance.data?.Liabilities ?? 0)
+  const format = (n: number) => hidden ? '••••••' : Number.isFinite(n) ? money.format(n || 0) : '—'
+  const trendError = income.error || expense.error || !Number.isFinite(max)
+  const trendReady = !!income.data && !!expense.data && !trendError
+  const panel = 'min-w-0 rounded-xl border bg-card p-3 sm:p-4'
 
   return (
-    <div>
-      {totals.loading && <LoadingHint className="mb-2" />}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold">仪表盘</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            账本：{ledger.data?.name ?? '…'} · 本位币 {ledger.data?.operating_currency ?? 'CNY'} ·
-            修订 #{ledger.data?.revision ?? 0}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Link to={`/ledgers/${ledgerId}/import`} className={buttonVariants({ variant: 'outline' })}>
-            导入账单
-          </Link>
-          <Link to={`/ledgers/${ledgerId}/transactions/new`} className={buttonVariants()}>
-            记一笔
-          </Link>
-        </div>
-      </div>
-
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {totals.loading && Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24 rounded-xl" />)}
-        {metrics.map((m) => (
-          <Card key={m.label}>
-            <CardHeader>
-              <CardTitle className="text-sm font-normal text-muted-foreground">{m.label}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-xl font-semibold tabular-nums">{m.value}</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">{m.note}</p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      <div className="mt-6 grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">近期交易（最近 5 笔）</CardTitle>
-            <CardDescription>最近入账的流水，点击可查看详情</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {recent.loading && <Skeleton className="h-32" />}
-            {recent.data?.items.map((t) => (
-              <Link
-                key={t.id}
-                to={`/ledgers/${ledgerId}/transactions/${t.id}`}
-                className="flex items-center justify-between border-b py-2 text-sm last:border-0 hover:text-primary"
-              >
-                <span className="truncate">
-                  {t.date.slice(5)} {t.payee ?? t.narration ?? '—'}
-                </span>
-                <span className="ml-3 shrink-0 font-mono tabular-nums">{amountSummary(t)}</span>
-              </Link>
-            ))}
-            {recent.data && recent.data.items.length === 0 && (
-              <p className="py-6 text-center text-sm text-muted-foreground">还没有交易，点右上角「记一笔」</p>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">月度收支（近 5 笔分布）</CardTitle>
-            <CardDescription>按金额可视化最近交易</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {recent.loading && <Skeleton className="h-32" />}
-            <div className="flex h-32 items-end gap-2">
-              {recent.data?.items.map((t) => (
-                <div key={t.id} className="flex flex-1 flex-col items-center gap-1">
-                  <span className="text-[10px] text-muted-foreground">
-                    {t.postings[0]?.units?.number}
-                  </span>
-                  <div
-                    className="w-full rounded-t bg-primary/70"
-                    style={{
-                      height: `${Math.max(
-                        4,
-                        (Math.abs(Number(t.postings[0]?.units?.number ?? 0)) / trendMax) * 100,
-                      )}%`,
-                    }}
-                  />
-                  <span className="text-[10px] text-muted-foreground">{t.date.slice(5)}</span>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card className="mt-6">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-1.5 text-base">
-            <Sparkles className="size-4" /> AI 洞察
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {insights.loading && <Skeleton className="h-16" />}
-          {insights.error && <p className="text-sm text-muted-foreground">AI 洞察暂不可用：{insights.error}</p>}
-          {insights.data && insights.data.insights.length === 0 && (
-            <p className="text-sm text-muted-foreground">暂未发现异常，账本状态良好。</p>
-          )}
-          <div className="flex flex-col gap-1.5">
-            {insights.data?.insights.map((insight, i) => (
-              <p key={i} className="text-sm text-destructive">
-                {insight.message}
-              </p>
-            ))}
+    <div className="space-y-3">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-base font-semibold">财务概览</h1>
+        {ledger.role !== 'viewer' && <RecordActions ledgerId={ledger.id} onSaved={() => {
+          setSelected(5)
+          setRevision(v => v + 1)
+        }} />}
+      </header>
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)]">
+        <section className="relative isolate flex min-h-36 flex-col justify-between overflow-hidden rounded-xl bg-[#075543] p-4 text-white sm:p-4">
+          <svg aria-hidden="true" className="pointer-events-none absolute -top-10 -right-28 -z-10 w-96 text-[#aef3ad]/20" viewBox="0 0 400 280" fill="none" stroke="currentColor">
+            {Array.from({ length: 16 }, (_, i) => <path key={i} transform={'translate(' + i * 6 + ' ' + i * 4 + ')'} d="M-10 -10C210 55 75 223 254 156S335 54 430 89" />)}
+          </svg>
+          <div className="flex items-center gap-3 text-sm">
+            净资产 · {ledger.operating_currency}
+            <button type="button" aria-label={hidden ? '显示概览金额' : '隐藏概览金额'} onClick={() => setHidden(!hidden)} className="rounded-full p-2 hover:bg-white/10">
+              {hidden ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            </button>
           </div>
-          {insights.data && insights.data.insights.length > 0 && (
-            <Link
-              to={`/ledgers/${ledgerId}/ai`}
-              className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'mt-3')}
-            >
-              查看 AI 洞察 <ArrowRight />
-            </Link>
+          {balance.error ? <p role="alert">资产汇总加载失败</p> : !balance.data ? <Skeleton className="h-10 w-40 bg-white/15" /> : (
+            <>
+              <p className="my-2 text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]">{format(assets - liabilities)}</p>
+              <dl className="grid grid-cols-2 gap-4 border-t border-white/20 pt-3">
+                <div><dt className="text-xs text-emerald-100">总资产</dt><dd className="mt-1 break-all font-medium">{format(assets)}</dd></div>
+                <div><dt className="text-xs text-emerald-100">总负债</dt><dd className="mt-1 break-all font-medium">{format(liabilities)}</dd></div>
+              </dl>
+            </>
           )}
-        </CardContent>
-      </Card>
+        </section>
+        <section className={panel}>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold">近半年收支</h2>
+            <Link to={base + '/stats'} className="flex items-center gap-1 text-sm text-primary">查看分析 <ArrowRight className="size-4" /></Link>
+          </div>
+          {trendError ? <p role="alert" className="mt-6 text-sm text-destructive">无法读取月度收支，请检查账本统计。</p>
+            : !trendReady ? <Skeleton className="mt-4 h-44" /> : (
+            <>
+              <dl className="my-2 grid grid-cols-3 gap-2 text-xs">
+                {[
+                  { name: '收入', value: current.income, color: 'bg-primary' },
+                  { name: '支出', value: current.expense, color: 'bg-[#d89449]' },
+                  { name: '结余', value: current.income - current.expense, color: '' },
+                ].map(m => (
+                  <div key={m.name}>
+                    <dt className="flex items-center gap-1.5 text-muted-foreground">{m.color && <span className={cn('size-2 rounded-full', m.color)} />}{m.name}</dt>
+                    <dd className="mt-1 break-all text-sm font-semibold sm:text-base">{format(m.value)}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div role="group" aria-label="选择统计月份" className="flex gap-1">
+                {series.map((p, i) => (
+                  <button key={p.date} type="button" onClick={() => setSelected(i)} aria-pressed={selected === i}
+                    aria-label={p.date + ' 收入 ' + format(p.income) + ' 支出 ' + format(p.expense)}
+                    className={cn('flex min-w-0 flex-1 flex-col items-center gap-1 rounded-md py-1 text-xs hover:bg-muted', i === selected ? 'bg-accent font-semibold text-primary' : 'text-muted-foreground')}>
+                <span className="flex h-14 w-full items-end justify-center gap-1 border-b sm:h-16">
+                      {[p.income, p.expense].map((value, j) => (
+                        <span key={j} className={cn('w-1/4 max-w-5 rounded-t-sm', j ? 'bg-[#d89449]' : 'bg-primary')}
+                          style={{ height: hidden || !value ? 0 : Math.max(2, Math.abs(value) / max * 94) + '%', opacity: i === selected ? 1 : 0.55 }} />
+                      ))}
+                    </span>
+                    {Number(p.date.slice(5))} 月
+                  </button>
+                ))}
+              </div>
+              {series.some(p => p.income < 0 || p.expense < 0) && <p className="mt-2 text-xs text-muted-foreground">柱高按绝对值显示，退款和冲销保留原符号。</p>}
+            </>
+          )}
+        </section>
+      </div>
+      <MonthlyActivity key={month} base={base} month={month} revision={revision} hidden={hidden} />
     </div>
+  )
+}
+
+function MonthlyActivity({ base, month, revision, hidden }: { base: string; month: string; revision: number; hidden: boolean }) {
+  const recent = useFetch<TransactionListResponse>(base + '/transactions?limit=10&order=desc&month=' + month, undefined, revision)
+  const insights = useFetch<InsightsResponse>(base + '/ai/insights?month=' + month, undefined, revision)
+  return (
+    <>
+      {!hidden && !!insights.data?.insights.length && (
+        <Link to={base + '/ai'} className="flex items-center gap-3 rounded-xl border bg-card px-5 py-4 text-sm">
+          <ShieldAlert className="size-5 shrink-0 text-amber-600" />
+          <span className="flex-1">{insights.data.insights[0].message}</span>
+          <span className="shrink-0 text-primary">查看提醒 ({insights.data.insights.length})</span>
+        </Link>
+      )}
+      <section className="rounded-xl border bg-card px-4 py-1">
+        <header className="flex items-center justify-between py-2.5">
+          <h2 className="text-sm font-semibold">{month.replace('-', ' 年 ')} 月流水</h2>
+          <Link to={base + '/transactions?month=' + month} className="flex items-center gap-1 text-sm text-primary">全部流水 <ArrowRight className="size-4" /></Link>
+        </header>
+        {recent.error ? <p role="alert" className="py-6 text-sm text-destructive">{recent.error}</p> :
+          !recent.data ? <Skeleton className="mb-4 h-28" /> : !recent.data.items.length ? (
+            <p className="py-10 text-center text-sm text-muted-foreground">这个月还没有流水</p>
+          ) : recent.data.items.map(t => {
+            const { account, amount, flow } = transactionSummary(t)
+            const Icon = flow > 0 ? ArrowDownLeft : flow < 0 ? ArrowUpRight : ReceiptText
+            return (
+              <Link key={t.id} to={base + '/transactions/' + t.id} className="flex items-center gap-2.5 border-t py-2 text-[13px] hover:text-primary">
+                <span className={cn('grid size-7 shrink-0 place-items-center rounded-full', flow > 0 ? 'bg-accent text-primary' : 'bg-muted text-muted-foreground')}><Icon className="size-4" /></span>
+                <div className="min-w-0 flex-1 lg:grid lg:grid-cols-2 lg:items-center">
+                  <p className="truncate font-medium">{t.payee || t.narration || '未命名交易'}</p>
+                  <p className="mt-0.5 truncate text-xs text-muted-foreground">{t.date.slice(5)} · {account || '无金额分录'}</p>
+                </div>
+                <span className={cn('max-w-[51%] text-right font-medium break-all', flow > 0 && 'text-primary')}>{hidden ? '••••••' : amount}</span>
+              </Link>
+            )
+          })}
+      </section>
+    </>
   )
 }

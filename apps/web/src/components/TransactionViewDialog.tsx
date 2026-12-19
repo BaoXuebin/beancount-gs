@@ -142,7 +142,7 @@ export function TransactionViewDialog({
               >
                 关闭
               </button>
-              <button
+              {onDeleted && <button
                 type="button"
                 className={buttonVariants({ variant: 'destructive' })}
                 disabled={!t}
@@ -152,15 +152,15 @@ export function TransactionViewDialog({
                 }}
               >
                 <Trash2 /> 删除
-              </button>
-              <button
+              </button>}
+              {onEdit && <button
                 type="button"
                 className={buttonVariants()}
                 disabled={!t}
                 onClick={() => t && onEdit?.(t)}
               >
                 <Pencil /> 编辑
-              </button>
+              </button>}
             </>
           )}
         </div>
