@@ -72,6 +72,24 @@ func TestLedgerFlow(t *testing.T) {
 	if created.DataPath == nil || *created.DataPath != filepath.Join(ledgerH.DataRoot, "ledgers", created.Id) {
 		t.Fatal("unexpected data_path")
 	}
+	t.Run("empty single file", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPost, "/api/v2/ledgers", strings.NewReader(`{"name":"Empty","operating_currency":"CNY","use_template":false}`))
+		req.Header.Set("Content-Type", "application/json")
+		req.AddCookie(&http.Cookie{Name: "bgs_session", Value: token})
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		var empty gen.Ledger
+		if w.Code != 201 || json.Unmarshal(w.Body.Bytes(), &empty) != nil || empty.DataPath == nil {
+			t.Fatal(w.Code)
+		}
+		entries, err := os.ReadDir(*empty.DataPath)
+		if err != nil || len(entries) != 1 || entries[0].Name() != "index.bean" {
+			t.Fatal(entries, err)
+		}
+		if data, err := os.ReadFile(filepath.Join(*empty.DataPath, "index.bean")); err != nil || len(data) != 0 {
+			t.Fatal("expected empty index", err)
+		}
+	})
 	t.Run("member roles", func(t *testing.T) {
 		if ok, err := store.AddAccount(ctx, "", "bob", []byte("hash")); err != nil || !ok {
 			t.Fatal("create account", err)
@@ -341,5 +359,95 @@ func TestTransactionFlow(t *testing.T) {
 	}
 	if strings.TrimSpace(string(fileContent)) != "" {
 		t.Fatalf("delete not applied:\n%s", fileContent)
+	}
+}
+
+func TestDeleteLedgerFlow(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	ctx := context.Background()
+	store, err := db.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	owner, err := store.UpsertUser(ctx, "del-http-1", "owner", "", "Owner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	viewer, err := store.UpsertUser(ctx, "del-http-2", "viewer", "", "Viewer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := store.AddAccount(ctx, viewer.ID, "viewer", []byte("hash")); err != nil || !ok {
+		t.Fatalf("activate viewer: %v %v", ok, err)
+	}
+	ownerToken, viewerToken := "owner-token", "viewer-token"
+	if err := store.CreateSession(ctx, uuid.NewString(), owner.ID, security.HashToken(ownerToken), time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.CreateSession(ctx, uuid.NewString(), viewer.ID, security.HashToken(viewerToken), time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	tpl := t.TempDir()
+	if err := os.WriteFile(filepath.Join(tpl, "index.bean"), []byte("option \"operating_currency\" \"%operatingCurrency%\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dataRoot := t.TempDir()
+	router := gin.New()
+	authed := router.Group("/api/v2", RequireSession(store, "bgs_session"))
+	ledgerH := &LedgerHandlers{Store: store, DataRoot: dataRoot, TemplateDir: tpl}
+	authed.POST("/ledgers", ledgerH.Create)
+	authed.GET("/ledgers/:ledger_id", ledgerH.Get)
+	authed.DELETE("/ledgers/:ledger_id", ledgerH.Delete)
+	authed.POST("/ledgers/:ledger_id/members", ledgerH.Members)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v2/ledgers", strings.NewReader(`{"name":"待删除","operating_currency":"CNY"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.AddCookie(&http.Cookie{Name: "bgs_session", Value: ownerToken})
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	if w.Code != http.StatusCreated {
+		t.Fatalf("create status %d %s", w.Code, w.Body)
+	}
+	var created gen.Ledger
+	if err := json.Unmarshal(w.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.AddAccount(ctx, "", "viewer", []byte("hash")); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := store.SetMember(ctx, created.Id, owner.ID, "viewer", "viewer"); err != nil || !ok {
+		t.Fatalf("set member: %v %v", ok, err)
+	}
+
+	call := func(method, path, token, body string) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		if body != "" {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		req.AddCookie(&http.Cookie{Name: "bgs_session", Value: token})
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		return w
+	}
+
+	// 非 owner 不能删除
+	if w := call(http.MethodDelete, "/api/v2/ledgers/"+created.Id+"?confirm=true", viewerToken, ""); w.Code != http.StatusForbidden {
+		t.Fatalf("viewer delete status %d %s", w.Code, w.Body)
+	}
+	// 缺少二次确认
+	if w := call(http.MethodDelete, "/api/v2/ledgers/"+created.Id, ownerToken, ""); w.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("missing confirm status %d %s", w.Code, w.Body)
+	}
+	// owner 删除成功
+	if w := call(http.MethodDelete, "/api/v2/ledgers/"+created.Id+"?confirm=true", ownerToken, ""); w.Code != http.StatusNoContent {
+		t.Fatalf("owner delete status %d %s", w.Code, w.Body)
+	}
+	if _, err := os.Stat(*created.DataPath); !os.IsNotExist(err) {
+		t.Fatalf("ledger dir should be removed: %v", err)
+	}
+	if w := call(http.MethodGet, "/api/v2/ledgers/"+created.Id, ownerToken, ""); w.Code != http.StatusNotFound {
+		t.Fatalf("after delete get status %d %s", w.Code, w.Body)
 	}
 }

@@ -114,19 +114,6 @@ func main() {
 	authed.GET("/users", authHandlers.Accounts)
 	authed.POST("/users", authHandlers.Accounts)
 
-	ledgerHandlers := &httpapi.LedgerHandlers{
-		Store:       store,
-		DataRoot:    cfg.DataRoot,
-		TemplateDir: cfg.TemplateDir,
-	}
-	authed.GET("/ledgers", ledgerHandlers.List)
-	authed.GET("/ledgers/:ledger_id/members", ledgerHandlers.Members)
-	authed.POST("/ledgers/:ledger_id/members", ledgerHandlers.Members)
-	authed.DELETE("/ledgers/:ledger_id/members/:user_id", ledgerHandlers.Members)
-	authed.POST("/ledgers", ledgerHandlers.Create)
-	authed.GET("/ledgers/:ledger_id", ledgerHandlers.Get)
-	authed.GET("/ledgers/:ledger_id/revision", ledgerHandlers.Revision)
-
 	aiClient := ai.NewClient(ai.Config{
 		Provider: cfg.AIProvider, APIKey: cfg.AIAPIKey, Model: cfg.AIModel,
 		BaseURL: cfg.AIBaseURL, HTTPClient: outbound,
@@ -139,7 +126,23 @@ func main() {
 	ledgerService := &ledger.Service{
 		Skills: skills, Store: store, Engine: beancount.NewWorker(), AI: aiClient,
 		SnapshotRoot: filepath.Join(cfg.DataRoot, "backups", "git"),
+		DataRoot:     cfg.DataRoot,
 	}
+	ledgerHandlers := &httpapi.LedgerHandlers{
+		Store:       store,
+		Service:     ledgerService,
+		DataRoot:    cfg.DataRoot,
+		TemplateDir: cfg.TemplateDir,
+	}
+	authed.GET("/ledgers", ledgerHandlers.List)
+	authed.GET("/ledgers/:ledger_id/members", ledgerHandlers.Members)
+	authed.POST("/ledgers/:ledger_id/members", ledgerHandlers.Members)
+	authed.DELETE("/ledgers/:ledger_id/members/:user_id", ledgerHandlers.Members)
+	authed.POST("/ledgers", ledgerHandlers.Create)
+	authed.GET("/ledgers/:ledger_id", ledgerHandlers.Get)
+	authed.DELETE("/ledgers/:ledger_id", ledgerHandlers.Delete)
+	authed.GET("/ledgers/:ledger_id/revision", ledgerHandlers.Revision)
+
 	backupHandlers := &httpapi.BackupHandlers{Store: store, Service: ledgerService, DataRoot: cfg.DataRoot}
 	authed.POST("/ledgers/import", backupHandlers.ImportAsNew)
 	authed.POST("/ledgers/:ledger_id/import", backupHandlers.ImportInto)

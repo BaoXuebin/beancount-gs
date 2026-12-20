@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -28,13 +28,29 @@ import { LoadingHint } from '@/components/LoadingHint'
 
 export function SettingsPage() {
   const { ledgerId = '' } = useParams()
+  const navigate = useNavigate()
   const ledger = useFetch<Ledger>(`/ledgers/${ledgerId}`)
   const members = useFetch<Membership[]>(`/ledgers/${ledgerId}/members`)
   const [memberOpen, setMemberOpen] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [member, setMember] = useState({ login: '', role: 'editor' })
+
+  const removeLedger = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      await request(`/ledgers/${ledgerId}?confirm=true`, { method: 'DELETE' })
+      navigate('/ledgers')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+      setDeleteOpen(false)
+    } finally {
+      setBusy(false)
+    }
+  }
 
 
   const removeMember = async (m: Membership) => {
@@ -179,6 +195,28 @@ export function SettingsPage() {
             </CardContent>
           </Card>
 
+          {l.role === 'owner' && (
+            <Card className="mt-4">
+              <CardHeader>
+                <CardTitle className="text-base">危险区</CardTitle>
+                <CardDescription>删除账本需二次确认，仅所有者可执行。</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <button
+                  type="button"
+                  className={buttonVariants({ variant: 'destructive', size: 'sm' })}
+                  disabled={busy}
+                  onClick={() => {
+                    setError(null)
+                    setDeleteOpen(true)
+                  }}
+                >
+                  删除账本
+                </button>
+              </CardContent>
+            </Card>
+          )}
+
         </>
       )}
 
@@ -217,6 +255,34 @@ export function SettingsPage() {
             </button>
             <button type="button" className={buttonVariants()} disabled={busy} onClick={saveMember}>
               {busy ? '保存中…' : '保存权限'}
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={deleteOpen} onOpenChange={(o) => !o && setDeleteOpen(false)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>删除账本</DialogTitle>
+            <DialogDescription>
+              此操作不可恢复，将删除账本文件、快照与元数据。确认继续？
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <button
+              type="button"
+              className={buttonVariants({ variant: 'outline' })}
+              onClick={() => setDeleteOpen(false)}
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              className={buttonVariants({ variant: 'destructive' })}
+              disabled={busy}
+              onClick={removeLedger}
+            >
+              {busy ? '删除中…' : '确认删除'}
             </button>
           </DialogFooter>
         </DialogContent>

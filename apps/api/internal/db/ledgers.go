@@ -104,6 +104,44 @@ func (s *Store) GetLedger(ctx context.Context, ledgerID string) (*Ledger, error)
 	return ledger, nil
 }
 
+// DeleteLedger removes a ledger, its memberships and ledger-scoped agent data.
+// The caller must check ownership and delete the ledger files/snapshots separately.
+func (s *Store) DeleteLedger(ctx context.Context, ledgerID string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	// chat_conversations has a composite FK to ledger_members without an ON
+	// DELETE CASCADE action; delete ledger rows explicitly before members.
+	for _, q := range []string{
+		`DELETE FROM chat_conversations WHERE ledger_id = ?`,
+		`DELETE FROM agent_examples WHERE ledger_id = ?`,
+		`DELETE FROM agent_preferences WHERE ledger_id = ?`,
+		`DELETE FROM ledger_skills WHERE ledger_id = ?`,
+	} {
+		if _, err := tx.ExecContext(ctx, q, ledgerID); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM ledger_members WHERE ledger_id = ?`, ledgerID); err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, `DELETE FROM ledgers WHERE id = ?`, ledgerID)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return sql.ErrNoRows
+	}
+	return tx.Commit()
+}
+
 // CompareAndBumpRevision 乐观并发：仅当当前修订号等于 expected 时 +1 并返回新值。
 func (s *Store) CompareAndBumpRevision(ctx context.Context, ledgerID string, expected int64) (int64, error) {
 	res, err := s.db.ExecContext(ctx, `
