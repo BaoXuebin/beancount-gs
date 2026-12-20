@@ -69,7 +69,7 @@ func (c *Client) Enabled() bool {
 
 type chatMessage struct {
 	Role    string `json:"role"`
-	Content string `json:"content"`
+	Content any    `json:"content"`
 }
 
 // ChatJSON 调用 OpenAI 兼容的 /chat/completions，要求模型返回 JSON。
@@ -90,7 +90,7 @@ func (c *Client) ChatJSON(ctx context.Context, system, user string, out any) err
 	return err
 }
 
-func (c *Client) chatJSONOnce(ctx context.Context, system, user string, out any, useJSONMode bool) error {
+func (c *Client) chatJSONOnce(ctx context.Context, system string, user any, out any, useJSONMode bool) error {
 	payload := map[string]any{
 		"model": c.cfg.Model,
 		"messages": []chatMessage{
@@ -209,4 +209,12 @@ func (c *Client) Configure(cfg Config) {
 	defer c.mu.Unlock()
 	cfg.HTTPClient = c.cfg.HTTPClient
 	c.cfg = NewClient(cfg).cfg
+}
+
+func (c *Client) ReceiptJSON(ctx context.Context, system, text, image string, out any) error {
+	if image == "" {
+		return c.ChatJSON(ctx, system, text, out)
+	}
+	content := []any{map[string]string{"type": "text", "text": text}, map[string]any{"type": "image_url", "image_url": map[string]string{"url": image}}}
+	return NewClient(c.Settings()).chatJSONOnce(ctx, system, content, out, false)
 }

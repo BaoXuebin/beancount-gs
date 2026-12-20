@@ -121,9 +121,6 @@ export function IntegrationsPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Link to={`/ledgers/${ledgerId}/settings`} className={buttonVariants({ variant: 'outline' })}>
-            返回设置
-          </Link>
           <Link to={`/ledgers/${ledgerId}/settings/api-docs`} className={buttonVariants({ variant: 'outline' })}>
             API 文档
           </Link>

@@ -3,7 +3,6 @@ import { AuthProvider, useAuth } from '@/auth/AuthContext'
 import { LedgerLayout } from '@/components/LedgerLayout'
 import { AccountDetailPage } from '@/pages/AccountDetailPage'
 import { AccountsPage } from '@/pages/AccountsPage'
-import { AccountTypesPage } from '@/pages/AccountTypesPage'
 import { SkillsPage } from '@/pages/SkillsPage'
 import { AISettingsPage } from '@/pages/AISettingsPage'
 import { ApiDocsPage } from '@/pages/ApiDocsPage'
@@ -19,7 +18,6 @@ import { LoginPage } from '@/pages/LoginPage'
 import { SettingsPage } from '@/pages/SettingsPage'
 import { SourceFilesPage } from '@/pages/SourceFilesPage'
 import { StatsPage } from '@/pages/StatsPage'
-import { TemplatesPage } from '@/pages/TemplatesPage'
 import { TransactionDetailPage } from '@/pages/TransactionDetailPage'
 import { TransactionEditPage } from '@/pages/TransactionEditPage'
 import { TransactionsPage } from '@/pages/TransactionsPage'
@@ -70,13 +68,11 @@ export default function App() {
               <Route path="transactions/:transactionId/edit" element={<TransactionEditPage />} />
               <Route path="accounts" element={<AccountsPage />} />
               <Route path="accounts/:account" element={<AccountDetailPage />} />
-              <Route path="account-types" element={<AccountTypesPage />} />
               <Route path="currencies" element={<CurrenciesPage />} />
               <Route path="stats" element={<StatsPage />} />
               <Route path="import" element={<ImportPage />} />
               <Route path="events" element={<EventsPage />} />
               <Route path="source" element={<SourceFilesPage />} />
-              <Route path="templates" element={<TemplatesPage />} />
               <Route path="ai" element={<Navigate to="../dashboard" replace />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="settings/skills" element={<SkillsPage />} />

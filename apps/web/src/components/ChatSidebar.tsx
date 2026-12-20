@@ -1,3 +1,4 @@
+import { ReceiptDialog } from './ReceiptDialog'
 import { useEffect, useRef } from 'react'
 import { ArrowUp, ArrowUpRight, Coffee, Layers, ListPlus, MessageSquarePlus, Sparkles, Square, Wallet } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -6,6 +7,7 @@ import type { FetchState } from '@/api/useFetch'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { MemoryDialog } from './MemoryDialog'
+import { ChatHistoryDialog } from './ChatHistoryDialog'
 import type { LedgerChat } from './useLedgerChat'
 
 const examples = [
@@ -38,6 +40,7 @@ export function ChatSidebar({ chat, ledgerId, preview, model }: {
           <span className="text-xs tracking-wide text-muted-foreground">Studio</span>
         </Link>
         <div className="flex gap-1">
+          {ready && <ChatHistoryDialog ledgerId={ledgerId} disabled={busy || creating} currentId={chat.conversationId} onOpen={chat.openConversation} />}
           {ready && <Button variant="ghost" size="icon-sm" aria-label="新对话" title="新对话" onClick={chat.reset} disabled={busy || creating}><MessageSquarePlus /></Button>}
           <SidebarTrigger title="收起对话" />
         </div>
@@ -111,6 +114,7 @@ export function ChatSidebar({ chat, ledgerId, preview, model }: {
           </button>}
         </div>
         <div className="rounded-xl border bg-card p-2 shadow-sm focus-within:border-primary/60">
+          <ReceiptDialog key={ledgerId} ledgerId={ledgerId} disabled={busy || creating} onSaved={chat.receiptSaved} />
           <textarea ref={field} aria-label="账本消息" value={input} disabled={busy || creating}
             onChange={e => chat.setInput(e.target.value)}
             onKeyDown={e => {

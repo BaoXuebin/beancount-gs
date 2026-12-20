@@ -30,7 +30,6 @@ func TestUpgradeKeepsLedgerAccess(t *testing.T) {
 	INSERT INTO ledgers(id,team_id,name,data_path,revision,created_at) VALUES
 	('l','t','book','data/teams/t/ledgers/l',17,'now'),('p','t','private','private',0,'now');
 	INSERT INTO ledger_members VALUES('l','a','owner'),('l','b','viewer'),('p','b','owner');
-	INSERT INTO account_types VALUES('l','Assets','assets');
 	`)
 	if err != nil {
 		t.Fatal(err)
@@ -44,13 +43,10 @@ func TestUpgradeKeepsLedgerAccess(t *testing.T) {
 	}
 	defer s.Close()
 	var count int
-	if err := s.db.QueryRow(`SELECT (SELECT count(*) FROM sqlite_master WHERE name IN ('teams','team_members','local_admin'))+
+	if err := s.db.QueryRow(`SELECT (SELECT count(*) FROM sqlite_master WHERE name IN ('teams','team_members','local_admin','account_types'))+
 		(SELECT count(*) FROM pragma_table_info('ledgers') WHERE name='team_id')+
 		(SELECT count(*) FROM pragma_foreign_key_check)`).Scan(&count); err != nil || count != 0 {
 		t.Fatal("obsolete schema or broken foreign keys", count, err)
-	}
-	if err := s.db.QueryRow("SELECT count(*) FROM account_types").Scan(&count); err != nil || count != 1 {
-		t.Fatal("lost account types", err)
 	}
 	id, hash, err := s.Credentials(ctx, "alice")
 	if err != nil || id != "a" || string(hash) != "\x01\x02" {

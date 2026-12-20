@@ -5,7 +5,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError, request } from '@/api/client'
 import { useFetch } from '@/api/useFetch'
-import { NotImplemented } from '@/components/NotImplemented'
 import { cn } from '@/lib/utils'
 import { LoadingHint } from '@/components/LoadingHint'
 
@@ -18,8 +17,6 @@ export function SourceFilesPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-
-  const notImplemented = files.errorStatus === 404
 
   const loadFile = async (path: string) => {
     setSelected(path)
@@ -84,8 +81,7 @@ export function SourceFilesPage() {
       {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
 
       {files.loading && <Skeleton className="mt-6 h-64" />}
-      {notImplemented && <NotImplemented feature="源文件" />}
-      {!files.loading && !notImplemented && files.error && (
+      {!files.loading && files.error && (
         <p className="mt-6 text-sm text-destructive">加载失败：{files.error}</p>
       )}
 
@@ -114,7 +110,7 @@ export function SourceFilesPage() {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">编辑器{selected ? `（${selected}）` : ''}</CardTitle>
-              <CardDescription>修改后保存会先备份到 bak/ 并运行 bean-check</CardDescription>
+              <CardDescription>修改后保存会先提交 Git 快照并运行 bean-check</CardDescription>
             </CardHeader>
             <CardContent>
               {loadingFile && <Skeleton className="h-64" />}

@@ -277,7 +277,7 @@ paths:
     post:
       tags: [ledgers]
       summary: 导入备份 zip 到已有账本
-      description: 覆盖账本文件（被覆盖文件先快照到 bak/），通过 bean-check 校验后写入并递增修订号。
+      description: 覆盖账本文件（覆盖前先提交 Git 快照），通过 bean-check 校验后写入并递增修订号。
       parameters:
         - { $ref: "#/components/parameters/LedgerId" }
         - { $ref: "#/components/parameters/IfRevisionMatch" }
@@ -497,32 +497,68 @@ paths:
                 number: { type: string, description: decimal 字符串 }
       responses:
         "200": { description: 对账指令已写入 }
-  /ledgers/{ledger_id}/account-types:
-    get:
-      tags: [accounts]
-      summary: 账户类型映射（前缀 → 名称）
-      parameters:
-        - { $ref: "#/components/parameters/LedgerId" }
-      responses:
-        "200":
-          description: 类型映射
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/AccountTypeMapping" }
+  /ledgers/{ledger_id}/receipts/recognize:
     post:
-      tags: [accounts]
-      summary: 新增账户类型
+      summary: 识别单笔账单并查找已有交易
       parameters:
         - { $ref: "#/components/parameters/LedgerId" }
       requestBody:
         required: true
         content:
-          application/json:
-            schema: { $ref: "#/components/schemas/AccountTypeMapping" }
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                receipt: { type: string, description: 修正后的 Receipt JSON，仅重新匹配，不调用 AI }
       responses:
-        "201": { description: 已新增 }
+        "200":
+          description: 仅预览，未入账
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [receipt, revision, matches]
+                properties:
+                  receipt: { $ref: "#/components/schemas/Receipt" }
+                  revision: { type: integer, format: int64 }
+                  matches:
+                    type: array
+                    items: { $ref: "#/components/schemas/Transaction" }
+  /ledgers/{ledger_id}/receipts:
+    post:
+      summary: 确认入账或将原件关联到已有交易
+      parameters:
+        - { $ref: "#/components/parameters/LedgerId" }
+        - { $ref: "#/components/parameters/IfRevisionMatch" }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, receipt]
+              properties:
+                file: { type: string, format: binary }
+                receipt: { type: string, description: Receipt JSON }
+                target: { type: string, description: 已有交易 ID }
+      responses:
+        "204": { description: 已归档 }
+        "409": { description: 重复文件、疑似重复交易或账本版本冲突 }
+  /ledgers/{ledger_id}/receipts/{receipt_id}:
+    get:
+      summary: 下载账单原件
+      parameters:
+        - { $ref: "#/components/parameters/LedgerId" }
+        - { name: receipt_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: 账单文件
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "404": { description: 文件不存在 }
   /ledgers/{ledger_id}/transactions:
     get:
       tags: [transactions]
@@ -665,47 +701,6 @@ paths:
           text/plain: { schema: { type: string } }
       responses:
         "200": { description: 已更新 }
-  /ledgers/{ledger_id}/templates:
-    get:
-      tags: [transactions]
-      summary: 交易模板列表
-      parameters:
-        - { $ref: "#/components/parameters/LedgerId" }
-      responses:
-        "200":
-          description: 模板列表
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/TransactionTemplate" }
-    post:
-      tags: [transactions]
-      summary: 新建模板
-      parameters:
-        - { $ref: "#/components/parameters/LedgerId" }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/TransactionTemplate" }
-      responses:
-        "201":
-          description: 创建成功
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/TransactionTemplate" }
-    delete:
-      tags: [transactions]
-      summary: 删除模板
-      parameters:
-        - { $ref: "#/components/parameters/LedgerId" }
-        - name: template_id
-          in: query
-          required: true
-          schema: { type: string }
-      responses:
-        "204": { description: 已删除 }
   /ledgers/{ledger_id}/stats/total:
     get:
       tags: [stats]
@@ -1135,11 +1130,43 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AgentMemory" }
+  /ledgers/{ledger_id}/ai/conversations:
+    parameters:
+      - { $ref: "#/components/parameters/LedgerId" }
+    get:
+      tags: [ai]
+      summary: 当前成员在本账本的对话列表
+      responses:
+        "200":
+          description: 按最近更新时间倒序的对话列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ChatConversation" }
+  /ledgers/{ledger_id}/ai/conversations/{conversation_id}:
+    parameters:
+      - { $ref: "#/components/parameters/LedgerId" }
+      - { name: conversation_id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [ai]
+      summary: 读取一条对话及其消息
+      responses:
+        "200":
+          description: 对话详情
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChatConversationDetail" }
+    delete:
+      tags: [ai]
+      summary: 删除一条对话及其消息
+      responses:
+        "204": { description: 已删除 }
   /ledgers/{ledger_id}/ai/record/chat:
     post:
       tags: [ai]
       summary: 账本对话（交易草稿、待开户清单、查询分析）
-      description: 传入对话历史与当前草稿，AI 返回调整后的完整草稿数组；前端勾选后逐笔创建。
+      description: 传入对话历史与当前草稿，AI 返回调整后的完整草稿数组；前端勾选后逐笔创建。每轮成功对话会保存到当前成员的对话记录，传 conversation_id 续写，不传则新建对话。
       parameters:
         - { $ref: "#/components/parameters/LedgerId" }
       requestBody:
@@ -1527,18 +1554,19 @@ components:
             properties:
               account: { type: string }
               reason: { type: string }
+    SuggestedAccounts:
+      type: array
+      items:
+        type: object
+        required: [account]
+        properties:
+          account: { type: string, example: "Assets:Bank:招商银行" }
+          currency: { type: string, description: 多币种用逗号分隔 }
     AiAccountsResult:
       type: object
       required: [accounts]
       properties:
-        accounts:
-          type: array
-          items:
-            type: object
-            required: [account]
-            properties:
-              account: { type: string, example: "Assets:Bank:招商银行" }
-              currency: { type: string, description: 多币种用逗号分隔 }
+        accounts: { $ref: "#/components/schemas/SuggestedAccounts" }
         notes: { type: string }
     AccountDetail:
       allOf:
@@ -1552,12 +1580,16 @@ components:
             balance_trend:
               type: array
               items: { $ref: "#/components/schemas/StatsPoint" }
-    AccountTypeMapping:
+    Receipt:
       type: object
-      required: [prefix, name]
+      required: [date, amount, currency, payee, debit, credit]
       properties:
-        prefix: { type: string, example: Assets }
-        name: { type: string, example: 资产 }
+        date: { type: string, format: date }
+        amount: { type: string }
+        currency: { type: string }
+        payee: { type: string }
+        debit: { type: string }
+        credit: { type: string }
     Transaction:
       type: object
       required: [id, date, postings]
@@ -1611,18 +1643,6 @@ components:
         currency: { type: string }
         date: { type: string, format: date }
         label: { type: string }
-    TransactionTemplate:
-      type: object
-      required: [name, narration, postings]
-      properties:
-        id: { type: string }
-        name: { type: string }
-        payee: { type: string }
-        narration: { type: string }
-        tags: { type: array, items: { type: string } }
-        postings:
-          type: array
-          items: { $ref: "#/components/schemas/Posting" }
     Event:
       type: object
       required: [date, type, description]
@@ -1719,6 +1739,30 @@ components:
               tools: { type: array, items: { type: string } }
               source: { type: string, enum: [builtin, local, installed, official] }
               enabled: { type: boolean }
+    ChatConversation:
+      type: object
+      required: [id, title, created_at, updated_at]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    ChatMessage:
+      type: object
+      required: [role, content, created_at]
+      properties:
+        role: { type: string, enum: [user, assistant] }
+        content: { type: string }
+        created_at: { type: string, format: date-time }
+    ChatConversationDetail:
+      allOf:
+        - { $ref: "#/components/schemas/ChatConversation" }
+        - type: object
+          required: [messages]
+          properties:
+            messages:
+              type: array
+              items: { $ref: "#/components/schemas/ChatMessage" }
     AgentTask:
       type: object
       description: Current Studio conversation hints. Never grants ledger access or executes actions.
@@ -1746,9 +1790,10 @@ components:
     AiChatResult:
       type: object
       properties:
+        conversation_id: { type: string }
         task: { $ref: "#/components/schemas/AgentTask" }
-        accounts: { $ref: "#/components/schemas/AiAccountsResult/properties/accounts" }
-        drafts: { $ref: "#/components/schemas/AiRecordBatchResult/properties/drafts" }
+        accounts: { $ref: "#/components/schemas/SuggestedAccounts" }
+        drafts: { type: array, items: { $ref: "#/components/schemas/Transaction" } }
         notes: { type: string }
         panels:
           type: array
@@ -1764,8 +1809,9 @@ components:
       type: object
       required: [messages]
       properties:
+        conversation_id: { type: string, description: 不传则新建对话 }
         task: { $ref: "#/components/schemas/AgentTask" }
-        accounts: { $ref: "#/components/schemas/AiAccountsResult/properties/accounts" }
+        accounts: { $ref: "#/components/schemas/SuggestedAccounts" }
         messages:
           type: array
           items:

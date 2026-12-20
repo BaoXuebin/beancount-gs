@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { Plus } from 'lucide-react'
+import { Plus, Trash2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -18,7 +18,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError, request } from '@/api/client'
 import { useFetch } from '@/api/useFetch'
 import type { Event } from '@/api/types'
-import { NotImplemented } from '@/components/NotImplemented'
 import { LoadingHint } from '@/components/LoadingHint'
 
 export function EventsPage() {
@@ -27,14 +26,13 @@ export function EventsPage() {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [pageError, setPageError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [form, setForm] = useState({
     date: new Date().toISOString().slice(0, 10),
     type: '生活',
     description: '',
   })
-
-  const notImplemented = events.errorStatus === 404
 
   const create = async () => {
     setBusy(true)
@@ -51,12 +49,35 @@ export function EventsPage() {
       setNotice('事件已添加')
       events.refetch()
     } catch (err) {
-      if (err instanceof ApiError && err.status === 404) {
-        setError('事件接口尚未实现（OpenAPI 已定义），无法保存')
-      } else if (err instanceof ApiError && err.code === 'LEDGER_STALE') {
+      if (err instanceof ApiError && err.code === 'LEDGER_STALE') {
         setError('账本已被他人修改（409），请刷新后重试')
       } else {
         setError(err instanceof Error ? err.message : String(err))
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const remove = async (e: Event) => {
+    if (!window.confirm(`删除事件「${e.description}」？`)) return
+    setBusy(true)
+    setPageError(null)
+    setNotice(null)
+    try {
+      const rev = await request<{ revision: number }>(`/ledgers/${ledgerId}/revision`)
+      await request(`/ledgers/${ledgerId}/events`, {
+        method: 'DELETE',
+        body: JSON.stringify(e),
+        revision: rev.revision,
+      })
+      setNotice('事件已删除')
+      events.refetch()
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'LEDGER_STALE') {
+        setPageError('账本已被他人修改（409），请刷新后重试')
+      } else {
+        setPageError(err instanceof Error ? err.message : String(err))
       }
     } finally {
       setBusy(false)
@@ -77,9 +98,9 @@ export function EventsPage() {
       </div>
 
       {notice && <p className="mt-4 text-sm text-emerald-600">{notice}</p>}
+      {pageError && <p className="mt-4 text-sm text-destructive">{pageError}</p>}
       {events.loading && <Skeleton className="mt-6 h-40" />}
-      {notImplemented && <NotImplemented feature="事件" />}
-      {!events.loading && !notImplemented && events.error && (
+      {!events.loading && events.error && (
         <p className="mt-6 text-sm text-destructive">加载失败：{events.error}</p>
       )}
       {events.data && (
@@ -97,6 +118,16 @@ export function EventsPage() {
                 <span className="font-mono">{e.date}</span>
                 <span className="flex-1 px-3">{e.description}</span>
                 <Badge variant="outline">{e.type}</Badge>
+                <button
+                  type="button"
+                  className="ml-3 text-muted-foreground hover:text-destructive disabled:opacity-50"
+                  aria-label={`删除事件 ${e.description}`}
+                  title="删除事件"
+                  disabled={busy}
+                  onClick={() => remove(e)}
+                >
+                  <Trash2 className="size-3.5" />
+                </button>
               </div>
             ))}
             {events.data.length === 0 && (

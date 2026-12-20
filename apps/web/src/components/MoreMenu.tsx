@@ -1,7 +1,7 @@
 import { NavLink, useLocation } from 'react-router-dom'
 import {
   BookOpen, CalendarDays, ChevronDown, Coins, DatabaseBackup, FileCode2, FileInput,
-  KeyRound, Layers, ListTree, NotebookTabs, ScrollText, Sparkles, type LucideIcon,
+  KeyRound, Layers, ScrollText, Sparkles, type LucideIcon,
 } from 'lucide-react'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem,
@@ -22,7 +22,8 @@ export function MoreMenu({ ledger, preview, onSelect, tab }: {
   const groups: { title: string; entries: Entry[] }[] = [
     { title: '账本工具', entries: [
       ['currencies', '货币', Coins],
-      ['account-types', '账户类型', ListTree],
+      ['events', '事件', CalendarDays],
+      ['source', '源文件', FileCode2],
     ] },
     { title: 'AI 与集成', entries: [
       ['settings/skills', '技能管理', Layers, '按账本启用'],
@@ -31,14 +32,11 @@ export function MoreMenu({ ledger, preview, onSelect, tab }: {
       ['settings/api-docs', 'API 文档与调试', BookOpen],
     ] },
     { title: '功能预览 · 接口待接入', entries: [
-      ['templates', '交易模板', NotebookTabs],
-      ['events', '事件', CalendarDays],
-      ['source', '源文件', FileCode2],
       ['settings/export', '导出与备份', DatabaseBackup],
     ] },
   ]
   if (ledger.role !== 'viewer') groups[0].entries.unshift(['import', '导入流水', FileInput])
-  if (ledger.role === 'owner') groups[2].entries.push(['settings/audit', '审计日志', ScrollText])
+  if (ledger.role === 'owner') groups[0].entries.push(['settings/audit', '审计日志', ScrollText])
   const current = groups.flatMap(g => g.entries).find(([path]) => pathname === base + path)
   return <DropdownMenu>
     <DropdownMenuTrigger className={tab(!preview && !!current) + ' sticky right-0 bg-card data-open:text-primary'}>

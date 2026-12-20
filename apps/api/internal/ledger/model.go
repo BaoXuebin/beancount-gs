@@ -59,11 +59,12 @@ type Actor struct {
 }
 
 type Service struct {
-	Store  *db.Store
-	Engine beancount.QueryEngine
-	AI     *ai.Client
-	Skills *agent.Registry
-	Now    func() time.Time
-	FX     FXProvider // 汇率拉取（测试可注入；nil 时用默认公开接口）
-	locks  sync.Map   // ledgerID -> *sync.Mutex，串行化同一账本的文件写入
+	Store        *db.Store
+	Engine       beancount.QueryEngine
+	AI           *ai.Client
+	Skills       *agent.Registry
+	Now          func() time.Time
+	FX           FXProvider // 汇率拉取（测试可注入；nil 时用默认公开接口）
+	SnapshotRoot string     // Git 快照仓库根目录（空时使用账本目录旁的 .beanly-backups）
+	locks        sync.Map   // ledgerID -> *sync.Mutex，串行化同一账本的文件写入
 }

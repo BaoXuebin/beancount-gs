@@ -13,8 +13,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { ApiError, request } from '@/api/client'
-import type { Account, AiRecordResult, Amount, Posting, Transaction, TransactionTemplate } from '@/api/types'
+import { API_BASE, ApiError, request } from '@/api/client'
+import type { Account, AiRecordResult, Amount, Posting, Transaction } from '@/api/types'
 import { cn } from '@/lib/utils'
 import { LoadingHint } from '@/components/LoadingHint'
 import { AccountPicker } from '@/components/AccountPicker'
@@ -75,7 +75,6 @@ interface TransactionEditFormProps {
   ledgerId: string
   transactionId?: string | null
   draft?: AiRecordResult['draft'] | null
-  initial?: TransactionTemplate | null
   onSaved?: () => void
   onCancel?: () => void
 }
@@ -84,7 +83,6 @@ export function TransactionEditForm({
   ledgerId,
   transactionId,
   draft,
-  initial,
   onSaved,
   onCancel,
 }: TransactionEditFormProps) {
@@ -93,6 +91,7 @@ export function TransactionEditForm({
   const [date, setDate] = useState(today())
   const [payee, setPayee] = useState('')
   const [narration, setNarration] = useState('')
+  const [receipts, setReceipts] = useState<string[]>([])
   const [tags, setTags] = useState('')
   const [divideDates, setDivideDates] = useState('')
   const [postings, setPostings] = useState<PostingRow[]>([blankPosting(), blankPosting()])
@@ -112,6 +111,7 @@ export function TransactionEditForm({
     request<Transaction>(`/ledgers/${ledgerId}/transactions/${transactionId}`)
       .then((t) => {
         if (cancelled) return
+        setReceipts((t.links ?? []).filter(id => /^receipt-[a-f0-9]{64}$/.test(id)))
         setDate(t.date)
         setPayee(t.payee ?? '')
         setNarration(t.narration ?? '')
@@ -137,15 +137,6 @@ export function TransactionEditForm({
     if (draft.tags?.length) setTags(draft.tags.join(', '))
     if (draft.postings?.length) setPostings(draft.postings.map(postingToRow))
   }, [draft, isEdit])
-
-  // 从模板预填（仅新建）
-  useEffect(() => {
-    if (!initial || isEdit) return
-    if (initial.payee) setPayee(initial.payee)
-    if (initial.narration) setNarration(initial.narration)
-    if (initial.tags?.length) setTags(initial.tags.join(', '))
-    if (initial.postings?.length) setPostings(initial.postings.map(postingToRow))
-  }, [initial, isEdit])
 
   const updatePosting = (index: number, patch: Partial<PostingRow>) => {
     setPostings((prev) => prev.map((p, i) => (i === index ? { ...p, ...patch } : p)))
@@ -234,6 +225,8 @@ export function TransactionEditForm({
       )}
       {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
 
+      {receipts.map((id, i) => <a key={id} className="mt-2 block text-sm text-primary underline"
+        href={API_BASE + '/ledgers/' + ledgerId + '/receipts/' + id}>下载账单原件 {i + 1}</a>)}
       <Card className="mt-4">
         <CardContent className="grid gap-4 pt-6 sm:grid-cols-2">
           <div className="grid gap-1.5">

@@ -171,7 +171,7 @@ export function BackupImportDialog({
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
-                覆盖账本文件前会先快照到 bak/，导入后修订号 +1
+                覆盖账本文件前会先保存 Git 快照，导入后修订号 +1
               </p>
             </div>
           )}

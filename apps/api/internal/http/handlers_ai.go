@@ -3,15 +3,16 @@ package httpapi
 import (
 	"errors"
 	"fmt"
-	"github.com/beancount-gs/api/internal/mcp"
 	"log/slog"
 	"net/http"
+	"strings"
 	"sync"
 
 	"github.com/beancount-gs/api/internal/ai"
 	"github.com/beancount-gs/api/internal/db"
 	"github.com/beancount-gs/api/internal/http/gen"
 	"github.com/beancount-gs/api/internal/ledger"
+	"github.com/beancount-gs/api/internal/mcp"
 	"github.com/gin-gonic/gin"
 )
 
@@ -72,8 +73,9 @@ func (h *AIHandlers) Chat(c *gin.Context) {
 		return
 	}
 	var form struct {
-		Task     ledger.TaskState `json:"task"`
-		Messages []struct {
+		ConversationID string           `json:"conversation_id"`
+		Task           ledger.TaskState `json:"task"`
+		Messages       []struct {
 			Role    string `json:"role"`
 			Content string `json:"content"`
 		} `json:"messages"`
@@ -95,11 +97,26 @@ func (h *AIHandlers) Chat(c *gin.Context) {
 		BadRequest(c, "对话内容不能为空")
 		return
 	}
+	userID := CurrentUser(c).ID
+	conversationID := strings.TrimSpace(form.ConversationID)
+	if conversationID != "" {
+		exists, err := h.Store.ChatConversationExists(c.Request.Context(), l.ID, userID, conversationID)
+		if err != nil {
+			slog.Error("check chat conversation failed", "err", err)
+			Error(c, http.StatusInternalServerError, "INTERNAL", "查询对话失败", nil)
+			return
+		}
+		if !exists {
+			Error(c, http.StatusNotFound, "NOT_FOUND", "对话不存在", nil)
+			return
+		}
+	}
+	userText := messages[len(messages)-1].Content
 	drafts := make([]ledger.Transaction, 0, len(form.Drafts))
 	for _, d := range form.Drafts {
 		drafts = append(drafts, fromGenDraft(d))
 	}
-	plan, err := h.Service.PlanChat(c.Request.Context(), *l, messages, drafts, form.Accounts, form.Task, CurrentUser(c).ID)
+	plan, err := h.Service.PlanChat(c.Request.Context(), *l, messages, drafts, form.Accounts, form.Task, userID)
 	if err != nil {
 		h.writeAIError(c, err)
 		return
@@ -107,11 +124,15 @@ func (h *AIHandlers) Chat(c *gin.Context) {
 	if plan.Schedule != nil {
 		a := plan.Allocation
 		p := queryPanel{ToolCall: ledger.ToolCall{Tool: "allocation", Args: map[string]string{"asset": a.Asset, "currency": a.Currency}}, Rows: plan.Schedule, Total: len(plan.Schedule)}
-		c.JSON(200, gin.H{"task": plan.Task, "notes": plan.Notes, "panels": []queryPanel{p}})
+		h.respondChatTurn(c, *l, userID, conversationID, userText, plan.Task, plan.Notes, gin.H{"panels": []queryPanel{p}})
 		return
 	}
 	if len(plan.Calls) > 0 {
-		h.answerQuery(c, *l, messages, plan.Calls, plan.Task)
+		panels, notes, ok := h.answerQuery(c, *l, messages, plan.Calls)
+		if !ok {
+			return
+		}
+		h.respondChatTurn(c, *l, userID, conversationID, userText, plan.Task, notes, gin.H{"panels": panels})
 		return
 	}
 	if plan.Accounts != nil {
@@ -119,7 +140,7 @@ func (h *AIHandlers) Chat(c *gin.Context) {
 		if len(plan.Accounts) > 0 {
 			notes = fmt.Sprintf("已整理 %d 个待创建账户，请核对名称和币种后确认开户。", len(plan.Accounts))
 		}
-		c.JSON(200, gin.H{"task": plan.Task, "accounts": plan.Accounts, "notes": notes})
+		h.respondChatTurn(c, *l, userID, conversationID, userText, plan.Task, notes, gin.H{"accounts": plan.Accounts})
 		return
 	}
 	if plan.Drafts == nil {
@@ -127,7 +148,7 @@ func (h *AIHandlers) Chat(c *gin.Context) {
 			BadRequest(c, "请补充具体的记账或查询条件")
 			return
 		}
-		c.JSON(200, gin.H{"task": plan.Task, "notes": plan.Notes})
+		h.respondChatTurn(c, *l, userID, conversationID, userText, plan.Task, plan.Notes, nil)
 		return
 	}
 	txns := plan.Transactions(*l)
@@ -139,7 +160,7 @@ func (h *AIHandlers) Chat(c *gin.Context) {
 	for _, t := range txns {
 		out = append(out, toGenTransaction(t))
 	}
-	c.JSON(200, gin.H{"task": plan.Task, "drafts": out, "notes": plan.Notes})
+	h.respondChatTurn(c, *l, userID, conversationID, userText, plan.Task, plan.Notes, gin.H{"drafts": out})
 }
 
 // fromGenDraft 把 gen 草稿转换回内部模型（用于多轮调整时把当前草稿回传给 AI）。

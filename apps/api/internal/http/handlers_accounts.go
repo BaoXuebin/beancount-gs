@@ -186,43 +186,6 @@ func (h *AccountHandlers) Balance(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
-func (h *AccountHandlers) ListTypes(c *gin.Context) {
-	l, ok := requireLedger(c, h.Store, "")
-	if !ok {
-		return
-	}
-	types, err := h.Service.ListAccountTypes(c.Request.Context(), *l)
-	if err != nil {
-		Error(c, http.StatusInternalServerError, "INTERNAL", "查询账户类型失败", nil)
-		return
-	}
-	result := make([]gen.AccountTypeMapping, 0, len(types))
-	for _, t := range types {
-		result = append(result, gen.AccountTypeMapping{Prefix: t.Prefix, Name: t.Name})
-	}
-	c.JSON(http.StatusOK, result)
-}
-
-func (h *AccountHandlers) AddType(c *gin.Context) {
-	l, revision, ok := requireLedgerWrite(c, h.Store)
-	if !ok {
-		return
-	}
-	var form gen.AccountTypeMapping
-	if err := c.ShouldBindJSON(&form); err != nil {
-		BadRequest(c, "参数错误："+err.Error())
-		return
-	}
-	user := CurrentUser(c)
-	err := h.Service.UpsertAccountType(c.Request.Context(), *l, ledger.AccountType{Prefix: form.Prefix, Name: form.Name},
-		revision, ledger.Actor{UserID: user.ID, Login: user.Login})
-	if err != nil {
-		h.writeAccountError(c, *l, err)
-		return
-	}
-	c.JSON(http.StatusCreated, form)
-}
-
 func (h *AccountHandlers) writeAccountError(c *gin.Context, l db.Ledger, err error) {
 	switch {
 	case errors.Is(err, db.ErrRevisionConflict):

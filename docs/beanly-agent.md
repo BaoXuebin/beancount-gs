@@ -12,6 +12,16 @@ Studio 仍使用原有聊天接口、确认区和自动模式。自然语言先�
 
 三者都接收对话历史。使用外部模型时请注意对应数据会发送给已配置的服务。记账依赖 account/*.bean 中的开户和销户指令。单笔、批量记账和开户的兼容接口固定使用相应内置 Skill。
 
+## 对话记录
+
+每轮成功对话按当前成员和账本保存到 SQLite。聊天请求不传 `conversation_id` 时新建对话（标题取首条用户消息，最多 40 字），传 `conversation_id` 时续写并返回该 ID；仅保存用户消息和助手回复文本，待确认分录、待开户清单、查询结果面板和任务状态仍只保存在当前页面内存中。对话仅本人可见；移除账本成员会级联删除其对话。编辑者和所有者可通过以下接口读取和管理自己的记录：
+
+- GET `/ledgers/{ledger_id}/ai/conversations`：当前成员在该账本的对话列表，按最近更新时间倒序。
+- GET `/ledgers/{ledger_id}/ai/conversations/{conversation_id}`：对话详情及按时间排列的消息。
+- DELETE `/ledgers/{ledger_id}/ai/conversations/{conversation_id}`：删除对话及其消息。
+
+Studio 进入账本时自动加载最近一条对话，可通过「历史对话」切换；「新对话」只清空当前界面，下次发送时新建记录。
+
 ## 账本级个人记忆
 
 从 Studio 左侧「记忆」进入。偏好按用户和账本持久化到 SQLite，移除账本成员会级联删除其在该账本的个人记忆。清空对话不会清除偏好。编辑者和所有者可通过 GET、PUT `/ledgers/{ledger_id}/ai/memory` 读取和修改自己的设置。

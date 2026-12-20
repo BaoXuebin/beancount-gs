@@ -57,10 +57,10 @@ func panel(call ledger.ToolCall, data any) queryPanel {
 	}
 	return p
 }
-func (h *AIHandlers) answerQuery(c *gin.Context, l db.Ledger, messages []ledger.ChatMessage, calls []ledger.ToolCall, task ledger.TaskState) {
+func (h *AIHandlers) answerQuery(c *gin.Context, l db.Ledger, messages []ledger.ChatMessage, calls []ledger.ToolCall) ([]queryPanel, string, bool) {
 	if len(calls) > 6 {
 		BadRequest(c, "一次最多查询六组结果，请缩小范围")
-		return
+		return nil, "", false
 	}
 	ctx := c.Request.Context()
 	panels := []queryPanel{}
@@ -68,10 +68,10 @@ func (h *AIHandlers) answerQuery(c *gin.Context, l db.Ledger, messages []ledger.
 		data, err := h.MCP.ChatQuery(ctx, *CurrentUser(c), l.ID, call)
 		if err != nil {
 			BadRequest(c, "查询失败，请检查时间范围与筛选条件")
-			return
+			return nil, "", false
 		}
 		panels = append(panels, panel(call, data))
 	}
 	notes := agent.SummarizeQuery(ctx, h.Service.AI, messages[len(messages)-1].Content, l.OperatingCurrency, panels)
-	c.JSON(200, gin.H{"task": task, "panels": panels, "notes": notes})
+	return panels, notes, true
 }

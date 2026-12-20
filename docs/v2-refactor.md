@@ -114,8 +114,8 @@ V2.0 采用**乐观并发 + 账本级写锁**，不做实时协同（详见 §6�
 
 ### 4.5 审计与备份
 
-- `audit_logs` 记录谁在什么时间对哪个账本做了什么操作（元数据），文件历史仍走 `bak/` 快照。
-- 备份策略：写前快照（沿用 v1 的 bak 机制）+ 定时全量备份 + 可恢复入口。
+- `audit_logs` 记录谁在什么时间对哪个账本做了什么操作（元数据），文件历史走独立的账本 Git 快照仓库。
+- 备份策略：写前快照（Git 仓库去重压缩）+ 定时全量备份 + 可恢复入口。
 
 ## 5. 数据模型（元数据库）
 
@@ -158,7 +158,7 @@ audit_logs(id integer primary key autoincrement,
 
 说明：
 
-- `ledger_config.json`、`account_type.json`、`transaction_template.json`、`currency.json` 等元数据逐步迁移进 DB（模板/账户类型先迁，货币汇率仍由账本文件派生）。
+- `ledger_config.json`、`currency.json` 等元数据逐步迁移进 DB（货币汇率仍由账本文件派生）。
 - 账本文件目录结构（`month/*.bean`、`account/*.bean`、`event/`、`price/`）不变，这是 beancount 生态的兼容底线。
 - 数据路径改为 `data/ledgers/{ledgerId}/`，避免 v1 用哈希 id 平铺目录。
 
@@ -227,7 +227,7 @@ services:
 
 - 本地开发：Go 直接跑（SQLite 自动初始化）+ Vite dev server 代理 `/api`，无需额外依赖。
 - 生产：单实例 docker-compose，一个容器跑全部；SQLite 文件与账本文件落在挂载卷。
-- 备份：账本文件沿用 bak 机制，SQLite 用 `sqlite3 .backup` 定时快照（WAL 模式下安全）。
+- 备份：账本文件使用独立裸 Git 仓库做写前快照，SQLite 用 `sqlite3 .backup` 定时快照（WAL 模式下安全）。
 - 多实例/对象存储不在 V2 范围内，架构上通过 repository 接口隔离，后续可平滑升级。
 - 日志：Go `log/slog` 结构化输出（request_id、ledger_id、user_id），替代 v1 的 `fmt.Printf` + 裸文件。
 - 版本号：`ldflags` 注入，前端构建产物带 hash，`/api/version` 返回统一版本。

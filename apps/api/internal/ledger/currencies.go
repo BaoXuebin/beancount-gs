@@ -113,6 +113,9 @@ func (s *Service) AddCurrency(ctx context.Context, l db.Ledger, code, name, symb
 	if _, err := s.Store.CompareAndBumpRevision(ctx, l.ID, expectedRevision); err != nil {
 		return err
 	}
+	if err := s.snapshot(ctx, l, actor, "add_currency", code); err != nil {
+		return err
+	}
 	if err := writeCurrencyMeta(l.DataPath, code, name, symbol); err != nil {
 		return err
 	}
@@ -160,6 +163,9 @@ func (s *Service) SyncCurrencies(ctx context.Context, l db.Ledger, expectedRevis
 		return currencies, nil
 	}
 	if _, err := s.Store.CompareAndBumpRevision(ctx, l.ID, expectedRevision); err != nil {
+		return nil, err
+	}
+	if err := s.snapshot(ctx, l, actor, "sync_currencies", fmt.Sprintf("%d prices", len(lines))); err != nil {
 		return nil, err
 	}
 	for _, line := range lines {

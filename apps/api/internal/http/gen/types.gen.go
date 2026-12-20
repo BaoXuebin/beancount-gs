@@ -51,6 +51,13 @@ const (
 	None    AccountOpenBooking = "none"
 )
 
+// Defines values for AgentMemoryLearnedKind.
+const (
+	Habit    AgentMemoryLearnedKind = "habit"
+	Merchant AgentMemoryLearnedKind = "merchant"
+	Payment  AgentMemoryLearnedKind = "payment"
+)
+
 // Defines values for AiRecordChatRequestMessagesRole.
 const (
 	AiRecordChatRequestMessagesRoleAssistant AiRecordChatRequestMessagesRole = "assistant"
@@ -68,6 +75,12 @@ const (
 	ApiKeyScopeAi        ApiKeyScope = "ai"
 	ApiKeyScopeReadOnly  ApiKeyScope = "read-only"
 	ApiKeyScopeReadWrite ApiKeyScope = "read-write"
+)
+
+// Defines values for ChatMessageRole.
+const (
+	ChatMessageRoleAssistant ChatMessageRole = "assistant"
+	ChatMessageRoleUser      ChatMessageRole = "user"
 )
 
 // Defines values for ImportRowStatus.
@@ -89,11 +102,35 @@ const (
 	MembershipInviteRoleViewer MembershipInviteRole = "viewer"
 )
 
+// Defines values for ModelProbeProvider.
+const (
+	Compatible ModelProbeProvider = "compatible"
+	Deepseek   ModelProbeProvider = "deepseek"
+	Ollama     ModelProbeProvider = "ollama"
+	Openai     ModelProbeProvider = "openai"
+)
+
 // Defines values for Role.
 const (
 	RoleEditor Role = "editor"
 	RoleOwner  Role = "owner"
 	RoleViewer Role = "viewer"
+)
+
+// Defines values for SkillCatalogItemsOutput.
+const (
+	Accounts   SkillCatalogItemsOutput = "accounts"
+	Allocation SkillCatalogItemsOutput = "allocation"
+	Calls      SkillCatalogItemsOutput = "calls"
+	Drafts     SkillCatalogItemsOutput = "drafts"
+)
+
+// Defines values for SkillCatalogItemsSource.
+const (
+	Builtin   SkillCatalogItemsSource = "builtin"
+	Installed SkillCatalogItemsSource = "installed"
+	Local     SkillCatalogItemsSource = "local"
+	Official  SkillCatalogItemsSource = "official"
 )
 
 // Defines values for TransactionFlag.
@@ -245,21 +282,59 @@ type AccountOpenBatchResult struct {
 	} `json:"skipped,omitempty"`
 }
 
-// AccountTypeMapping defines model for AccountTypeMapping.
-type AccountTypeMapping struct {
-	Name   string `json:"name"`
-	Prefix string `json:"prefix"`
+// AgentMemory defines model for AgentMemory.
+type AgentMemory struct {
+	Accounts []string `json:"accounts"`
+	Learned  []struct {
+		Category string                 `json:"category"`
+		Count    int                    `json:"count"`
+		Currency string                 `json:"currency"`
+		Keyword  string                 `json:"keyword"`
+		Kind     AgentMemoryLearnedKind `json:"kind"`
+		Payment  string                 `json:"payment"`
+	} `json:"learned"`
+	Learning bool         `json:"learning"`
+	Payment  string       `json:"payment"`
+	Rules    []MemoryRule `json:"rules"`
+}
+
+// AgentMemoryLearnedKind defines model for AgentMemory.Learned.Kind.
+type AgentMemoryLearnedKind string
+
+// AgentTask Current Studio conversation hints. Never grants ledger access or executes actions.
+type AgentTask struct {
+	Account    *string                 `json:"account,omitempty"`
+	Active     *string                 `json:"active,omitempty"`
+	Allocation *map[string]interface{} `json:"allocation,omitempty"`
+	Focus      *string                 `json:"focus,omitempty"`
+	Query      *[]struct {
+		Args *map[string]string `json:"args"`
+		Tool string             `json:"tool"`
+	} `json:"query,omitempty"`
+	Waiting *map[string][]string `json:"waiting,omitempty"`
 }
 
 // AiAccountsResult defines model for AiAccountsResult.
 type AiAccountsResult struct {
-	Accounts []struct {
-		Account string `json:"account"`
+	Accounts SuggestedAccounts `json:"accounts"`
+	Notes    *string           `json:"notes,omitempty"`
+}
 
-		// Currency 多币种用逗号分隔
-		Currency *string `json:"currency,omitempty"`
-	} `json:"accounts"`
-	Notes *string `json:"notes,omitempty"`
+// AiChatResult defines model for AiChatResult.
+type AiChatResult struct {
+	Accounts       *SuggestedAccounts `json:"accounts,omitempty"`
+	ConversationId *string            `json:"conversation_id,omitempty"`
+	Drafts         *[]Transaction     `json:"drafts,omitempty"`
+	Notes          *string            `json:"notes,omitempty"`
+	Panels         *[]struct {
+		Args  *map[string]string `json:"args"`
+		Rows  [][]string         `json:"rows"`
+		Tool  string             `json:"tool"`
+		Total int                `json:"total"`
+	} `json:"panels,omitempty"`
+
+	// Task Current Studio conversation hints. Never grants ledger access or executes actions.
+	Task *AgentTask `json:"task,omitempty"`
 }
 
 // AiRecordBatchResult defines model for AiRecordBatchResult.
@@ -270,11 +345,18 @@ type AiRecordBatchResult struct {
 
 // AiRecordChatRequest defines model for AiRecordChatRequest.
 type AiRecordChatRequest struct {
-	Drafts   *[]Transaction `json:"drafts,omitempty"`
-	Messages []struct {
+	Accounts *SuggestedAccounts `json:"accounts,omitempty"`
+
+	// ConversationId 不传则新建对话
+	ConversationId *string        `json:"conversation_id,omitempty"`
+	Drafts         *[]Transaction `json:"drafts,omitempty"`
+	Messages       []struct {
 		Content string                          `json:"content"`
 		Role    AiRecordChatRequestMessagesRole `json:"role"`
 	} `json:"messages"`
+
+	// Task Current Studio conversation hints. Never grants ledger access or executes actions.
+	Task *AgentTask `json:"task,omitempty"`
 }
 
 // AiRecordChatRequestMessagesRole defines model for AiRecordChatRequest.Messages.Role.
@@ -351,6 +433,33 @@ type BackupImportResult struct {
 	Revision *int      `json:"revision,omitempty"`
 	Warnings *[]string `json:"warnings,omitempty"`
 }
+
+// ChatConversation defines model for ChatConversation.
+type ChatConversation struct {
+	CreatedAt time.Time `json:"created_at"`
+	Id        string    `json:"id"`
+	Title     string    `json:"title"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// ChatConversationDetail defines model for ChatConversationDetail.
+type ChatConversationDetail struct {
+	CreatedAt time.Time     `json:"created_at"`
+	Id        string        `json:"id"`
+	Messages  []ChatMessage `json:"messages"`
+	Title     string        `json:"title"`
+	UpdatedAt time.Time     `json:"updated_at"`
+}
+
+// ChatMessage defines model for ChatMessage.
+type ChatMessage struct {
+	Content   string          `json:"content"`
+	CreatedAt time.Time       `json:"created_at"`
+	Role      ChatMessageRole `json:"role"`
+}
+
+// ChatMessageRole defines model for ChatMessage.Role.
+type ChatMessageRole string
 
 // Cost defines model for Cost.
 type Cost struct {
@@ -460,6 +569,33 @@ type MembershipInvite struct {
 // MembershipInviteRole defines model for MembershipInvite.Role.
 type MembershipInviteRole string
 
+// MemoryPreferences defines model for MemoryPreferences.
+type MemoryPreferences struct {
+	Learning bool         `json:"learning"`
+	Payment  string       `json:"payment"`
+	Rules    []MemoryRule `json:"rules"`
+}
+
+// MemoryRule defines model for MemoryRule.
+type MemoryRule struct {
+	Category string `json:"category"`
+	Keyword  string `json:"keyword"`
+	Payment  string `json:"payment"`
+}
+
+// ModelProbe defines model for ModelProbe.
+type ModelProbe struct {
+	ApiKey  *string `json:"api_key,omitempty"`
+	BaseUrl string  `json:"base_url"`
+
+	// Model 测试连接时必填
+	Model    *string            `json:"model,omitempty"`
+	Provider ModelProbeProvider `json:"provider"`
+}
+
+// ModelProbeProvider defines model for ModelProbe.Provider.
+type ModelProbeProvider string
+
 // Posting defines model for Posting.
 type Posting struct {
 	Account string  `json:"account"`
@@ -468,8 +604,39 @@ type Posting struct {
 	Units   *Amount `json:"units,omitempty"`
 }
 
+// Receipt defines model for Receipt.
+type Receipt struct {
+	Amount   string             `json:"amount"`
+	Credit   string             `json:"credit"`
+	Currency string             `json:"currency"`
+	Date     openapi_types.Date `json:"date"`
+	Debit    string             `json:"debit"`
+	Payee    string             `json:"payee"`
+}
+
 // Role defines model for Role.
 type Role string
+
+// SkillCatalog defines model for SkillCatalog.
+type SkillCatalog struct {
+	Admin bool `json:"admin"`
+	Items []struct {
+		Description string                  `json:"description"`
+		Enabled     bool                    `json:"enabled"`
+		Id          string                  `json:"id"`
+		Output      SkillCatalogItemsOutput `json:"output"`
+		Source      SkillCatalogItemsSource `json:"source"`
+		Tools       []string                `json:"tools"`
+		Version     string                  `json:"version"`
+	} `json:"items"`
+	Owner bool `json:"owner"`
+}
+
+// SkillCatalogItemsOutput defines model for SkillCatalog.Items.Output.
+type SkillCatalogItemsOutput string
+
+// SkillCatalogItemsSource defines model for SkillCatalog.Items.Source.
+type SkillCatalogItemsSource string
 
 // StatsPayee defines model for StatsPayee.
 type StatsPayee struct {
@@ -483,6 +650,14 @@ type StatsPoint struct {
 	Amount            *string `json:"amount,omitempty"`
 	Date              *string `json:"date,omitempty"`
 	OperatingCurrency *string `json:"operating_currency,omitempty"`
+}
+
+// SuggestedAccounts defines model for SuggestedAccounts.
+type SuggestedAccounts = []struct {
+	Account string `json:"account"`
+
+	// Currency 多币种用逗号分隔
+	Currency *string `json:"currency,omitempty"`
 }
 
 // Transaction defines model for Transaction.
@@ -516,16 +691,6 @@ type TransactionCreate struct {
 
 // TransactionCreateFlag defines model for TransactionCreate.Flag.
 type TransactionCreateFlag string
-
-// TransactionTemplate defines model for TransactionTemplate.
-type TransactionTemplate struct {
-	Id        *string   `json:"id,omitempty"`
-	Name      string    `json:"name"`
-	Narration string    `json:"narration"`
-	Payee     *string   `json:"payee,omitempty"`
-	Postings  []Posting `json:"postings"`
-	Tags      *[]string `json:"tags,omitempty"`
-}
 
 // User defines model for User.
 type User struct {
@@ -645,6 +810,14 @@ type GetLedgersLedgerIdAiInsightsParams struct {
 	Month *Month `form:"month,omitempty" json:"month,omitempty"`
 }
 
+// PutLedgersLedgerIdAiMemoryJSONBody defines parameters for PutLedgersLedgerIdAiMemory.
+type PutLedgersLedgerIdAiMemoryJSONBody struct {
+	ClearLearned *bool        `json:"clear_learned,omitempty"`
+	Learning     bool         `json:"learning"`
+	Payment      string       `json:"payment"`
+	Rules        []MemoryRule `json:"rules"`
+}
+
 // PostLedgersLedgerIdAiRecordJSONBody defines parameters for PostLedgersLedgerIdAiRecord.
 type PostLedgersLedgerIdAiRecordJSONBody struct {
 	Text string `json:"text"`
@@ -722,6 +895,36 @@ type PostLedgersLedgerIdImportsSourceConfirmParams struct {
 // PostLedgersLedgerIdImportsSourceConfirmParamsSource defines parameters for PostLedgersLedgerIdImportsSourceConfirm.
 type PostLedgersLedgerIdImportsSourceConfirmParamsSource string
 
+// PostLedgersLedgerIdReceiptsMultipartBody defines parameters for PostLedgersLedgerIdReceipts.
+type PostLedgersLedgerIdReceiptsMultipartBody struct {
+	File openapi_types.File `json:"file"`
+
+	// Receipt Receipt JSON
+	Receipt string `json:"receipt"`
+
+	// Target 已有交易 ID
+	Target *string `json:"target,omitempty"`
+}
+
+// PostLedgersLedgerIdReceiptsParams defines parameters for PostLedgersLedgerIdReceipts.
+type PostLedgersLedgerIdReceiptsParams struct {
+	// IfRevisionMatch 当前账本修订号；不匹配时返回 409 LEDGER_STALE
+	IfRevisionMatch IfRevisionMatch `json:"If-Revision-Match"`
+}
+
+// PostLedgersLedgerIdReceiptsRecognizeMultipartBody defines parameters for PostLedgersLedgerIdReceiptsRecognize.
+type PostLedgersLedgerIdReceiptsRecognizeMultipartBody struct {
+	File openapi_types.File `json:"file"`
+
+	// Receipt 修正后的 Receipt JSON，仅重新匹配，不调用 AI
+	Receipt *string `json:"receipt,omitempty"`
+}
+
+// PutLedgersLedgerIdSkillsSkillIdJSONBody defines parameters for PutLedgersLedgerIdSkillsSkillId.
+type PutLedgersLedgerIdSkillsSkillIdJSONBody struct {
+	Enabled bool `json:"enabled"`
+}
+
 // PutLedgersLedgerIdSourceFilesPathTextBody defines parameters for PutLedgersLedgerIdSourceFilesPath.
 type PutLedgersLedgerIdSourceFilesPathTextBody = string
 
@@ -769,11 +972,6 @@ type GetLedgersLedgerIdStatsTotalParams struct {
 
 	// Account 账户前缀过滤，如 Expenses
 	Account *string `form:"account,omitempty" json:"account,omitempty"`
-}
-
-// DeleteLedgersLedgerIdTemplatesParams defines parameters for DeleteLedgersLedgerIdTemplates.
-type DeleteLedgersLedgerIdTemplatesParams struct {
-	TemplateId string `form:"template_id" json:"template_id"`
 }
 
 // GetLedgersLedgerIdTransactionsParams defines parameters for GetLedgersLedgerIdTransactions.
@@ -860,9 +1058,6 @@ type PostLedgersJSONRequestBody = LedgerCreate
 // PostLedgersImportMultipartRequestBody defines body for PostLedgersImport for multipart/form-data ContentType.
 type PostLedgersImportMultipartRequestBody PostLedgersImportMultipartBody
 
-// PostLedgersLedgerIdAccountTypesJSONRequestBody defines body for PostLedgersLedgerIdAccountTypes for application/json ContentType.
-type PostLedgersLedgerIdAccountTypesJSONRequestBody = AccountTypeMapping
-
 // PostLedgersLedgerIdAccountsJSONRequestBody defines body for PostLedgersLedgerIdAccounts for application/json ContentType.
 type PostLedgersLedgerIdAccountsJSONRequestBody = AccountOpen
 
@@ -880,6 +1075,9 @@ type PostLedgersLedgerIdAccountsAccountBalanceJSONRequestBody PostLedgersLedgerI
 
 // PostLedgersLedgerIdAiAccountsJSONRequestBody defines body for PostLedgersLedgerIdAiAccounts for application/json ContentType.
 type PostLedgersLedgerIdAiAccountsJSONRequestBody PostLedgersLedgerIdAiAccountsJSONBody
+
+// PutLedgersLedgerIdAiMemoryJSONRequestBody defines body for PutLedgersLedgerIdAiMemory for application/json ContentType.
+type PutLedgersLedgerIdAiMemoryJSONRequestBody PutLedgersLedgerIdAiMemoryJSONBody
 
 // PostLedgersLedgerIdAiRecordJSONRequestBody defines body for PostLedgersLedgerIdAiRecord for application/json ContentType.
 type PostLedgersLedgerIdAiRecordJSONRequestBody PostLedgersLedgerIdAiRecordJSONBody
@@ -911,11 +1109,17 @@ type PostLedgersLedgerIdImportsSourceConfirmJSONRequestBody PostLedgersLedgerIdI
 // PostLedgersLedgerIdMembersJSONRequestBody defines body for PostLedgersLedgerIdMembers for application/json ContentType.
 type PostLedgersLedgerIdMembersJSONRequestBody = MembershipInvite
 
+// PostLedgersLedgerIdReceiptsMultipartRequestBody defines body for PostLedgersLedgerIdReceipts for multipart/form-data ContentType.
+type PostLedgersLedgerIdReceiptsMultipartRequestBody PostLedgersLedgerIdReceiptsMultipartBody
+
+// PostLedgersLedgerIdReceiptsRecognizeMultipartRequestBody defines body for PostLedgersLedgerIdReceiptsRecognize for multipart/form-data ContentType.
+type PostLedgersLedgerIdReceiptsRecognizeMultipartRequestBody PostLedgersLedgerIdReceiptsRecognizeMultipartBody
+
+// PutLedgersLedgerIdSkillsSkillIdJSONRequestBody defines body for PutLedgersLedgerIdSkillsSkillId for application/json ContentType.
+type PutLedgersLedgerIdSkillsSkillIdJSONRequestBody PutLedgersLedgerIdSkillsSkillIdJSONBody
+
 // PutLedgersLedgerIdSourceFilesPathTextRequestBody defines body for PutLedgersLedgerIdSourceFilesPath for text/plain ContentType.
 type PutLedgersLedgerIdSourceFilesPathTextRequestBody = PutLedgersLedgerIdSourceFilesPathTextBody
-
-// PostLedgersLedgerIdTemplatesJSONRequestBody defines body for PostLedgersLedgerIdTemplates for application/json ContentType.
-type PostLedgersLedgerIdTemplatesJSONRequestBody = TransactionTemplate
 
 // PostLedgersLedgerIdTransactionsJSONRequestBody defines body for PostLedgersLedgerIdTransactions for application/json ContentType.
 type PostLedgersLedgerIdTransactionsJSONRequestBody = TransactionCreate
@@ -925,6 +1129,12 @@ type PutLedgersLedgerIdTransactionsTransactionIdJSONRequestBody = TransactionCre
 
 // PutLedgersLedgerIdTransactionsTransactionIdRawTextRequestBody defines body for PutLedgersLedgerIdTransactionsTransactionIdRaw for text/plain ContentType.
 type PutLedgersLedgerIdTransactionsTransactionIdRawTextRequestBody = PutLedgersLedgerIdTransactionsTransactionIdRawTextBody
+
+// ListProviderModelsJSONRequestBody defines body for ListProviderModels for application/json ContentType.
+type ListProviderModelsJSONRequestBody = ModelProbe
+
+// TestModelConnectionJSONRequestBody defines body for TestModelConnection for application/json ContentType.
+type TestModelConnectionJSONRequestBody = ModelProbe
 
 // PostSetupJSONRequestBody defines body for PostSetup for application/json ContentType.
 type PostSetupJSONRequestBody PostSetupJSONBody

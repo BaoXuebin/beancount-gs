@@ -46,12 +46,6 @@ type ServerInterface interface {
 	// 账本详情（含修订号与我的角色）
 	// (GET /ledgers/{ledger_id})
 	GetLedgersLedgerId(c *gin.Context, ledgerId LedgerId)
-	// 账户类型映射（前缀 → 名称）
-	// (GET /ledgers/{ledger_id}/account-types)
-	GetLedgersLedgerIdAccountTypes(c *gin.Context, ledgerId LedgerId)
-	// 新增账户类型
-	// (POST /ledgers/{ledger_id}/account-types)
-	PostLedgersLedgerIdAccountTypes(c *gin.Context, ledgerId LedgerId)
 	// 账户列表（含余额 / 持仓）
 	// (GET /ledgers/{ledger_id}/accounts)
 	GetLedgersLedgerIdAccounts(c *gin.Context, ledgerId LedgerId, params GetLedgersLedgerIdAccountsParams)
@@ -76,16 +70,31 @@ type ServerInterface interface {
 	// AI 批量设计账户（生成待确认账户列表）
 	// (POST /ledgers/{ledger_id}/ai/accounts)
 	PostLedgersLedgerIdAiAccounts(c *gin.Context, ledgerId LedgerId)
+	// 当前成员在本账本的对话列表
+	// (GET /ledgers/{ledger_id}/ai/conversations)
+	GetLedgersLedgerIdAiConversations(c *gin.Context, ledgerId LedgerId)
+	// 删除一条对话及其消息
+	// (DELETE /ledgers/{ledger_id}/ai/conversations/{conversation_id})
+	DeleteLedgersLedgerIdAiConversationsConversationId(c *gin.Context, ledgerId LedgerId, conversationId string)
+	// 读取一条对话及其消息
+	// (GET /ledgers/{ledger_id}/ai/conversations/{conversation_id})
+	GetLedgersLedgerIdAiConversationsConversationId(c *gin.Context, ledgerId LedgerId, conversationId string)
 	// 洞察与异常检测（重复扣款 / 大额支出 / 环比异常）
 	// (GET /ledgers/{ledger_id}/ai/insights)
 	GetLedgersLedgerIdAiInsights(c *gin.Context, ledgerId LedgerId, params GetLedgersLedgerIdAiInsightsParams)
+	// 查看当前成员在本账本中的记账偏好
+	// (GET /ledgers/{ledger_id}/ai/memory)
+	GetLedgersLedgerIdAiMemory(c *gin.Context, ledgerId LedgerId)
+	// 更新个人记账偏好，可同时清除自动学习记录
+	// (PUT /ledgers/{ledger_id}/ai/memory)
+	PutLedgersLedgerIdAiMemory(c *gin.Context, ledgerId LedgerId)
 	// 自然语言记账（生成待确认交易草稿）
 	// (POST /ledgers/{ledger_id}/ai/record)
 	PostLedgersLedgerIdAiRecord(c *gin.Context, ledgerId LedgerId)
 	// 自然语言批量记账（一次生成多条待确认交易草稿）
 	// (POST /ledgers/{ledger_id}/ai/record/batch)
 	PostLedgersLedgerIdAiRecordBatch(c *gin.Context, ledgerId LedgerId)
-	// 对话式批量记账（多轮生成 / 调整草稿）
+	// 账本对话（交易草稿、待开户清单、查询分析）
 	// (POST /ledgers/{ledger_id}/ai/record/chat)
 	PostLedgersLedgerIdAiRecordChat(c *gin.Context, ledgerId LedgerId)
 	// 生成账本总结
@@ -130,9 +139,33 @@ type ServerInterface interface {
 	// 有交易的月份列表（最近在前）
 	// (GET /ledgers/{ledger_id}/months)
 	GetLedgersLedgerIdMonths(c *gin.Context, ledgerId LedgerId)
+	// 确认入账或将原件关联到已有交易
+	// (POST /ledgers/{ledger_id}/receipts)
+	PostLedgersLedgerIdReceipts(c *gin.Context, ledgerId LedgerId, params PostLedgersLedgerIdReceiptsParams)
+	// 识别单笔账单并查找已有交易
+	// (POST /ledgers/{ledger_id}/receipts/recognize)
+	PostLedgersLedgerIdReceiptsRecognize(c *gin.Context, ledgerId LedgerId)
+	// 下载账单原件
+	// (GET /ledgers/{ledger_id}/receipts/{receipt_id})
+	GetLedgersLedgerIdReceiptsReceiptId(c *gin.Context, ledgerId LedgerId, receiptId string)
 	// 当前修订号（写操作前检查）
 	// (GET /ledgers/{ledger_id}/revision)
 	GetLedgersLedgerIdRevision(c *gin.Context, ledgerId LedgerId)
+	// 查看账本技能和可管理权限
+	// (GET /ledgers/{ledger_id}/skills)
+	GetLedgersLedgerIdSkills(c *gin.Context, ledgerId LedgerId)
+	// 管理员安装实例级 ZIP 插件
+	// (POST /ledgers/{ledger_id}/skills)
+	PostLedgersLedgerIdSkills(c *gin.Context, ledgerId LedgerId)
+	// 下载官方直线法折旧插件
+	// (GET /ledgers/{ledger_id}/skills/depreciation.zip)
+	GetLedgersLedgerIdSkillsDepreciationZip(c *gin.Context, ledgerId LedgerId)
+	// 管理员从所有账本卸载插件
+	// (DELETE /ledgers/{ledger_id}/skills/{skill_id})
+	DeleteLedgersLedgerIdSkillsSkillId(c *gin.Context, ledgerId LedgerId, skillId string)
+	// 账本所有者启停技能
+	// (PUT /ledgers/{ledger_id}/skills/{skill_id})
+	PutLedgersLedgerIdSkillsSkillId(c *gin.Context, ledgerId LedgerId, skillId string)
 	// 源文件目录树
 	// (GET /ledgers/{ledger_id}/source-files)
 	GetLedgersLedgerIdSourceFiles(c *gin.Context, ledgerId LedgerId)
@@ -154,15 +187,6 @@ type ServerInterface interface {
 	// 按账户类型汇总
 	// (GET /ledgers/{ledger_id}/stats/total)
 	GetLedgersLedgerIdStatsTotal(c *gin.Context, ledgerId LedgerId, params GetLedgersLedgerIdStatsTotalParams)
-	// 删除模板
-	// (DELETE /ledgers/{ledger_id}/templates)
-	DeleteLedgersLedgerIdTemplates(c *gin.Context, ledgerId LedgerId, params DeleteLedgersLedgerIdTemplatesParams)
-	// 交易模板列表
-	// (GET /ledgers/{ledger_id}/templates)
-	GetLedgersLedgerIdTemplates(c *gin.Context, ledgerId LedgerId)
-	// 新建模板
-	// (POST /ledgers/{ledger_id}/templates)
-	PostLedgersLedgerIdTemplates(c *gin.Context, ledgerId LedgerId)
 	// 交易列表
 	// (GET /ledgers/{ledger_id}/transactions)
 	GetLedgersLedgerIdTransactions(c *gin.Context, ledgerId LedgerId, params GetLedgersLedgerIdTransactionsParams)
@@ -190,6 +214,12 @@ type ServerInterface interface {
 	// MCP Server（Streamable HTTP）
 	// (POST /mcp)
 	PostMcp(c *gin.Context)
+	// 管理员读取模型列表
+	// (POST /settings/ai/models)
+	ListProviderModels(c *gin.Context)
+	// 管理员测试模型 JSON 对话能力
+	// (POST /settings/ai/test)
+	TestModelConnection(c *gin.Context)
 	// 查询首次部署状态
 	// (GET /setup)
 	GetSetup(c *gin.Context)
@@ -471,62 +501,6 @@ func (siw *ServerInterfaceWrapper) GetLedgersLedgerId(c *gin.Context) {
 	siw.Handler.GetLedgersLedgerId(c, ledgerId)
 }
 
-// GetLedgersLedgerIdAccountTypes operation middleware
-func (siw *ServerInterfaceWrapper) GetLedgersLedgerIdAccountTypes(c *gin.Context) {
-
-	var err error
-
-	// ------------- Path parameter "ledger_id" -------------
-	var ledgerId LedgerId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "ledger_id", c.Param("ledger_id"), &ledgerId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
-	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter ledger_id: %w", err), http.StatusBadRequest)
-		return
-	}
-
-	c.Set(CookieAuthScopes, []string{})
-
-	c.Set(BearerAuthScopes, []string{})
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		middleware(c)
-		if c.IsAborted() {
-			return
-		}
-	}
-
-	siw.Handler.GetLedgersLedgerIdAccountTypes(c, ledgerId)
-}
-
-// PostLedgersLedgerIdAccountTypes operation middleware
-func (siw *ServerInterfaceWrapper) PostLedgersLedgerIdAccountTypes(c *gin.Context) {
-
-	var err error
-
-	// ------------- Path parameter "ledger_id" -------------
-	var ledgerId LedgerId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "ledger_id", c.Param("ledger_id"), &ledgerId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
-	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter ledger_id: %w", err), http.StatusBadRequest)
-		return
-	}
-
-	c.Set(CookieAuthScopes, []string{})
-
-	c.Set(BearerAuthScopes, []string{})
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		middleware(c)
-		if c.IsAborted() {
-			return
-		}
-	}
-
-	siw.Handler.PostLedgersLedgerIdAccountTypes(c, ledgerId)
-}
-
 // GetLedgersLedgerIdAccounts operation middleware
 func (siw *ServerInterfaceWrapper) GetLedgersLedgerIdAccounts(c *gin.Context) {
 
@@ -798,6 +772,108 @@ func (siw *ServerInterfaceWrapper) PostLedgersLedgerIdAiAccounts(c *gin.Context)
 	siw.Handler.PostLedgersLedgerIdAiAccounts(c, ledgerId)
 }
 
+// GetLedgersLedgerIdAiConversations operation middleware
+func (siw *ServerInterfaceWrapper) GetLedgersLedgerIdAiConversations(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "ledger_id" -------------
+	var ledgerId LedgerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ledger_id", c.Param("ledger_id"), &ledgerId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter ledger_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	c.Set(BearerAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetLedgersLedgerIdAiConversations(c, ledgerId)
+}
+
+// DeleteLedgersLedgerIdAiConversationsConversationId operation middleware
+func (siw *ServerInterfaceWrapper) DeleteLedgersLedgerIdAiConversationsConversationId(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "ledger_id" -------------
+	var ledgerId LedgerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ledger_id", c.Param("ledger_id"), &ledgerId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter ledger_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "conversation_id" -------------
+	var conversationId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "conversation_id", c.Param("conversation_id"), &conversationId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter conversation_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	c.Set(BearerAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DeleteLedgersLedgerIdAiConversationsConversationId(c, ledgerId, conversationId)
+}
+
+// GetLedgersLedgerIdAiConversationsConversationId operation middleware
+func (siw *ServerInterfaceWrapper) GetLedgersLedgerIdAiConversationsConversationId(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "ledger_id" -------------
+	var ledgerId LedgerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ledger_id", c.Param("ledger_id"), &ledgerId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter ledger_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "conversation_id" -------------
+	var conversationId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "conversation_id", c.Param("conversation_id"), &conversationId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter conversation_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	c.Set(BearerAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetLedgersLedgerIdAiConversationsConversationId(c, ledgerId, conversationId)
+}
+
 // GetLedgersLedgerIdAiInsights operation middleware
 func (siw *ServerInterfaceWrapper) GetLedgersLedgerIdAiInsights(c *gin.Context) {
 
@@ -835,6 +911,62 @@ func (siw *ServerInterfaceWrapper) GetLedgersLedgerIdAiInsights(c *gin.Context) 
 	}
 
 	siw.Handler.GetLedgersLedgerIdAiInsights(c, ledgerId, params)
+}
+
+// GetLedgersLedgerIdAiMemory operation middleware
+func (siw *ServerInterfaceWrapper) GetLedgersLedgerIdAiMemory(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "ledger_id" -------------
+	var ledgerId LedgerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ledger_id", c.Param("ledger_id"), &ledgerId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter ledger_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	c.Set(BearerAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetLedgersLedgerIdAiMemory(c, ledgerId)
+}
+
+// PutLedgersLedgerIdAiMemory operation middleware
+func (siw *ServerInterfaceWrapper) PutLedgersLedgerIdAiMemory(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "ledger_id" -------------
+	var ledgerId LedgerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ledger_id", c.Param("ledger_id"), &ledgerId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter ledger_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	c.Set(BearerAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PutLedgersLedgerIdAiMemory(c, ledgerId)
 }
 
 // PostLedgersLedgerIdAiRecord operation middleware
@@ -1486,6 +1618,126 @@ func (siw *ServerInterfaceWrapper) GetLedgersLedgerIdMonths(c *gin.Context) {
 	siw.Handler.GetLedgersLedgerIdMonths(c, ledgerId)
 }
 
+// PostLedgersLedgerIdReceipts operation middleware
+func (siw *ServerInterfaceWrapper) PostLedgersLedgerIdReceipts(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "ledger_id" -------------
+	var ledgerId LedgerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ledger_id", c.Param("ledger_id"), &ledgerId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter ledger_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	c.Set(BearerAuthScopes, []string{})
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PostLedgersLedgerIdReceiptsParams
+
+	headers := c.Request.Header
+
+	// ------------- Required header parameter "If-Revision-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Revision-Match")]; found {
+		var IfRevisionMatch IfRevisionMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandler(c, fmt.Errorf("Expected one value for If-Revision-Match, got %d", n), http.StatusBadRequest)
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Revision-Match", valueList[0], &IfRevisionMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true})
+		if err != nil {
+			siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter If-Revision-Match: %w", err), http.StatusBadRequest)
+			return
+		}
+
+		params.IfRevisionMatch = IfRevisionMatch
+
+	} else {
+		siw.ErrorHandler(c, fmt.Errorf("Header parameter If-Revision-Match is required, but not found"), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PostLedgersLedgerIdReceipts(c, ledgerId, params)
+}
+
+// PostLedgersLedgerIdReceiptsRecognize operation middleware
+func (siw *ServerInterfaceWrapper) PostLedgersLedgerIdReceiptsRecognize(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "ledger_id" -------------
+	var ledgerId LedgerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ledger_id", c.Param("ledger_id"), &ledgerId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter ledger_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	c.Set(BearerAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PostLedgersLedgerIdReceiptsRecognize(c, ledgerId)
+}
+
+// GetLedgersLedgerIdReceiptsReceiptId operation middleware
+func (siw *ServerInterfaceWrapper) GetLedgersLedgerIdReceiptsReceiptId(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "ledger_id" -------------
+	var ledgerId LedgerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ledger_id", c.Param("ledger_id"), &ledgerId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter ledger_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "receipt_id" -------------
+	var receiptId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "receipt_id", c.Param("receipt_id"), &receiptId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter receipt_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	c.Set(BearerAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetLedgersLedgerIdReceiptsReceiptId(c, ledgerId, receiptId)
+}
+
 // GetLedgersLedgerIdRevision operation middleware
 func (siw *ServerInterfaceWrapper) GetLedgersLedgerIdRevision(c *gin.Context) {
 
@@ -1512,6 +1764,164 @@ func (siw *ServerInterfaceWrapper) GetLedgersLedgerIdRevision(c *gin.Context) {
 	}
 
 	siw.Handler.GetLedgersLedgerIdRevision(c, ledgerId)
+}
+
+// GetLedgersLedgerIdSkills operation middleware
+func (siw *ServerInterfaceWrapper) GetLedgersLedgerIdSkills(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "ledger_id" -------------
+	var ledgerId LedgerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ledger_id", c.Param("ledger_id"), &ledgerId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter ledger_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	c.Set(BearerAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetLedgersLedgerIdSkills(c, ledgerId)
+}
+
+// PostLedgersLedgerIdSkills operation middleware
+func (siw *ServerInterfaceWrapper) PostLedgersLedgerIdSkills(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "ledger_id" -------------
+	var ledgerId LedgerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ledger_id", c.Param("ledger_id"), &ledgerId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter ledger_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	c.Set(BearerAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PostLedgersLedgerIdSkills(c, ledgerId)
+}
+
+// GetLedgersLedgerIdSkillsDepreciationZip operation middleware
+func (siw *ServerInterfaceWrapper) GetLedgersLedgerIdSkillsDepreciationZip(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "ledger_id" -------------
+	var ledgerId LedgerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ledger_id", c.Param("ledger_id"), &ledgerId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter ledger_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	c.Set(BearerAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetLedgersLedgerIdSkillsDepreciationZip(c, ledgerId)
+}
+
+// DeleteLedgersLedgerIdSkillsSkillId operation middleware
+func (siw *ServerInterfaceWrapper) DeleteLedgersLedgerIdSkillsSkillId(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "ledger_id" -------------
+	var ledgerId LedgerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ledger_id", c.Param("ledger_id"), &ledgerId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter ledger_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "skill_id" -------------
+	var skillId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "skill_id", c.Param("skill_id"), &skillId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter skill_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	c.Set(BearerAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DeleteLedgersLedgerIdSkillsSkillId(c, ledgerId, skillId)
+}
+
+// PutLedgersLedgerIdSkillsSkillId operation middleware
+func (siw *ServerInterfaceWrapper) PutLedgersLedgerIdSkillsSkillId(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "ledger_id" -------------
+	var ledgerId LedgerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ledger_id", c.Param("ledger_id"), &ledgerId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter ledger_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "skill_id" -------------
+	var skillId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "skill_id", c.Param("skill_id"), &skillId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter skill_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	c.Set(BearerAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PutLedgersLedgerIdSkillsSkillId(c, ledgerId, skillId)
 }
 
 // GetLedgersLedgerIdSourceFiles operation middleware
@@ -1845,108 +2255,6 @@ func (siw *ServerInterfaceWrapper) GetLedgersLedgerIdStatsTotal(c *gin.Context) 
 	}
 
 	siw.Handler.GetLedgersLedgerIdStatsTotal(c, ledgerId, params)
-}
-
-// DeleteLedgersLedgerIdTemplates operation middleware
-func (siw *ServerInterfaceWrapper) DeleteLedgersLedgerIdTemplates(c *gin.Context) {
-
-	var err error
-
-	// ------------- Path parameter "ledger_id" -------------
-	var ledgerId LedgerId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "ledger_id", c.Param("ledger_id"), &ledgerId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
-	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter ledger_id: %w", err), http.StatusBadRequest)
-		return
-	}
-
-	c.Set(CookieAuthScopes, []string{})
-
-	c.Set(BearerAuthScopes, []string{})
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params DeleteLedgersLedgerIdTemplatesParams
-
-	// ------------- Required query parameter "template_id" -------------
-
-	if paramValue := c.Query("template_id"); paramValue != "" {
-
-	} else {
-		siw.ErrorHandler(c, fmt.Errorf("Query argument template_id is required, but not found"), http.StatusBadRequest)
-		return
-	}
-
-	err = runtime.BindQueryParameter("form", true, true, "template_id", c.Request.URL.Query(), &params.TemplateId)
-	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter template_id: %w", err), http.StatusBadRequest)
-		return
-	}
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		middleware(c)
-		if c.IsAborted() {
-			return
-		}
-	}
-
-	siw.Handler.DeleteLedgersLedgerIdTemplates(c, ledgerId, params)
-}
-
-// GetLedgersLedgerIdTemplates operation middleware
-func (siw *ServerInterfaceWrapper) GetLedgersLedgerIdTemplates(c *gin.Context) {
-
-	var err error
-
-	// ------------- Path parameter "ledger_id" -------------
-	var ledgerId LedgerId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "ledger_id", c.Param("ledger_id"), &ledgerId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
-	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter ledger_id: %w", err), http.StatusBadRequest)
-		return
-	}
-
-	c.Set(CookieAuthScopes, []string{})
-
-	c.Set(BearerAuthScopes, []string{})
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		middleware(c)
-		if c.IsAborted() {
-			return
-		}
-	}
-
-	siw.Handler.GetLedgersLedgerIdTemplates(c, ledgerId)
-}
-
-// PostLedgersLedgerIdTemplates operation middleware
-func (siw *ServerInterfaceWrapper) PostLedgersLedgerIdTemplates(c *gin.Context) {
-
-	var err error
-
-	// ------------- Path parameter "ledger_id" -------------
-	var ledgerId LedgerId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "ledger_id", c.Param("ledger_id"), &ledgerId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
-	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter ledger_id: %w", err), http.StatusBadRequest)
-		return
-	}
-
-	c.Set(CookieAuthScopes, []string{})
-
-	c.Set(BearerAuthScopes, []string{})
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		middleware(c)
-		if c.IsAborted() {
-			return
-		}
-	}
-
-	siw.Handler.PostLedgersLedgerIdTemplates(c, ledgerId)
 }
 
 // GetLedgersLedgerIdTransactions operation middleware
@@ -2415,6 +2723,36 @@ func (siw *ServerInterfaceWrapper) PostMcp(c *gin.Context) {
 	siw.Handler.PostMcp(c)
 }
 
+// ListProviderModels operation middleware
+func (siw *ServerInterfaceWrapper) ListProviderModels(c *gin.Context) {
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListProviderModels(c)
+}
+
+// TestModelConnection operation middleware
+func (siw *ServerInterfaceWrapper) TestModelConnection(c *gin.Context) {
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.TestModelConnection(c)
+}
+
 // GetSetup operation middleware
 func (siw *ServerInterfaceWrapper) GetSetup(c *gin.Context) {
 
@@ -2530,8 +2868,6 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/ledgers/import", wrapper.PostLedgersImport)
 	router.DELETE(options.BaseURL+"/ledgers/:ledger_id", wrapper.DeleteLedgersLedgerId)
 	router.GET(options.BaseURL+"/ledgers/:ledger_id", wrapper.GetLedgersLedgerId)
-	router.GET(options.BaseURL+"/ledgers/:ledger_id/account-types", wrapper.GetLedgersLedgerIdAccountTypes)
-	router.POST(options.BaseURL+"/ledgers/:ledger_id/account-types", wrapper.PostLedgersLedgerIdAccountTypes)
 	router.GET(options.BaseURL+"/ledgers/:ledger_id/accounts", wrapper.GetLedgersLedgerIdAccounts)
 	router.POST(options.BaseURL+"/ledgers/:ledger_id/accounts", wrapper.PostLedgersLedgerIdAccounts)
 	router.POST(options.BaseURL+"/ledgers/:ledger_id/accounts/batch", wrapper.PostLedgersLedgerIdAccountsBatch)
@@ -2540,7 +2876,12 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.PUT(options.BaseURL+"/ledgers/:ledger_id/accounts/:account", wrapper.PutLedgersLedgerIdAccountsAccount)
 	router.POST(options.BaseURL+"/ledgers/:ledger_id/accounts/:account/balance", wrapper.PostLedgersLedgerIdAccountsAccountBalance)
 	router.POST(options.BaseURL+"/ledgers/:ledger_id/ai/accounts", wrapper.PostLedgersLedgerIdAiAccounts)
+	router.GET(options.BaseURL+"/ledgers/:ledger_id/ai/conversations", wrapper.GetLedgersLedgerIdAiConversations)
+	router.DELETE(options.BaseURL+"/ledgers/:ledger_id/ai/conversations/:conversation_id", wrapper.DeleteLedgersLedgerIdAiConversationsConversationId)
+	router.GET(options.BaseURL+"/ledgers/:ledger_id/ai/conversations/:conversation_id", wrapper.GetLedgersLedgerIdAiConversationsConversationId)
 	router.GET(options.BaseURL+"/ledgers/:ledger_id/ai/insights", wrapper.GetLedgersLedgerIdAiInsights)
+	router.GET(options.BaseURL+"/ledgers/:ledger_id/ai/memory", wrapper.GetLedgersLedgerIdAiMemory)
+	router.PUT(options.BaseURL+"/ledgers/:ledger_id/ai/memory", wrapper.PutLedgersLedgerIdAiMemory)
 	router.POST(options.BaseURL+"/ledgers/:ledger_id/ai/record", wrapper.PostLedgersLedgerIdAiRecord)
 	router.POST(options.BaseURL+"/ledgers/:ledger_id/ai/record/batch", wrapper.PostLedgersLedgerIdAiRecordBatch)
 	router.POST(options.BaseURL+"/ledgers/:ledger_id/ai/record/chat", wrapper.PostLedgersLedgerIdAiRecordChat)
@@ -2558,7 +2899,15 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/ledgers/:ledger_id/members", wrapper.PostLedgersLedgerIdMembers)
 	router.DELETE(options.BaseURL+"/ledgers/:ledger_id/members/:user_id", wrapper.DeleteLedgersLedgerIdMembersUserId)
 	router.GET(options.BaseURL+"/ledgers/:ledger_id/months", wrapper.GetLedgersLedgerIdMonths)
+	router.POST(options.BaseURL+"/ledgers/:ledger_id/receipts", wrapper.PostLedgersLedgerIdReceipts)
+	router.POST(options.BaseURL+"/ledgers/:ledger_id/receipts/recognize", wrapper.PostLedgersLedgerIdReceiptsRecognize)
+	router.GET(options.BaseURL+"/ledgers/:ledger_id/receipts/:receipt_id", wrapper.GetLedgersLedgerIdReceiptsReceiptId)
 	router.GET(options.BaseURL+"/ledgers/:ledger_id/revision", wrapper.GetLedgersLedgerIdRevision)
+	router.GET(options.BaseURL+"/ledgers/:ledger_id/skills", wrapper.GetLedgersLedgerIdSkills)
+	router.POST(options.BaseURL+"/ledgers/:ledger_id/skills", wrapper.PostLedgersLedgerIdSkills)
+	router.GET(options.BaseURL+"/ledgers/:ledger_id/skills/depreciation.zip", wrapper.GetLedgersLedgerIdSkillsDepreciationZip)
+	router.DELETE(options.BaseURL+"/ledgers/:ledger_id/skills/:skill_id", wrapper.DeleteLedgersLedgerIdSkillsSkillId)
+	router.PUT(options.BaseURL+"/ledgers/:ledger_id/skills/:skill_id", wrapper.PutLedgersLedgerIdSkillsSkillId)
 	router.GET(options.BaseURL+"/ledgers/:ledger_id/source-files", wrapper.GetLedgersLedgerIdSourceFiles)
 	router.GET(options.BaseURL+"/ledgers/:ledger_id/source-files/:path", wrapper.GetLedgersLedgerIdSourceFilesPath)
 	router.PUT(options.BaseURL+"/ledgers/:ledger_id/source-files/:path", wrapper.PutLedgersLedgerIdSourceFilesPath)
@@ -2566,9 +2915,6 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/ledgers/:ledger_id/stats/account-trend", wrapper.GetLedgersLedgerIdStatsAccountTrend)
 	router.GET(options.BaseURL+"/ledgers/:ledger_id/stats/payee", wrapper.GetLedgersLedgerIdStatsPayee)
 	router.GET(options.BaseURL+"/ledgers/:ledger_id/stats/total", wrapper.GetLedgersLedgerIdStatsTotal)
-	router.DELETE(options.BaseURL+"/ledgers/:ledger_id/templates", wrapper.DeleteLedgersLedgerIdTemplates)
-	router.GET(options.BaseURL+"/ledgers/:ledger_id/templates", wrapper.GetLedgersLedgerIdTemplates)
-	router.POST(options.BaseURL+"/ledgers/:ledger_id/templates", wrapper.PostLedgersLedgerIdTemplates)
 	router.GET(options.BaseURL+"/ledgers/:ledger_id/transactions", wrapper.GetLedgersLedgerIdTransactions)
 	router.POST(options.BaseURL+"/ledgers/:ledger_id/transactions", wrapper.PostLedgersLedgerIdTransactions)
 	router.DELETE(options.BaseURL+"/ledgers/:ledger_id/transactions/:transaction_id", wrapper.DeleteLedgersLedgerIdTransactionsTransactionId)
@@ -2578,6 +2924,8 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.PUT(options.BaseURL+"/ledgers/:ledger_id/transactions/:transaction_id/raw", wrapper.PutLedgersLedgerIdTransactionsTransactionIdRaw)
 	router.GET(options.BaseURL+"/mcp", wrapper.GetMcp)
 	router.POST(options.BaseURL+"/mcp", wrapper.PostMcp)
+	router.POST(options.BaseURL+"/settings/ai/models", wrapper.ListProviderModels)
+	router.POST(options.BaseURL+"/settings/ai/test", wrapper.TestModelConnection)
 	router.GET(options.BaseURL+"/setup", wrapper.GetSetup)
 	router.POST(options.BaseURL+"/setup", wrapper.PostSetup)
 	router.GET(options.BaseURL+"/users", wrapper.GetUsers)

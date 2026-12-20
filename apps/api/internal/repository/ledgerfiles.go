@@ -34,6 +34,15 @@ func AppendPrice(dataPath, line string) error {
 	return appendLine(filepath.Join(dir, "prices.bean"), line)
 }
 
+// AppendEvent 追加一条 event 指令到 event/events.bean。
+func AppendEvent(dataPath, line string) error {
+	dir := filepath.Join(dataPath, "event")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	return appendLine(filepath.Join(dir, "events.bean"), line)
+}
+
 func appendLine(path, content string) error {
 	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {

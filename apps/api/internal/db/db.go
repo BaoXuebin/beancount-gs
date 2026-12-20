@@ -166,6 +166,25 @@ var migrations = []string{
  ledger_id TEXT NOT NULL REFERENCES ledgers(id) ON DELETE CASCADE,
  skill TEXT NOT NULL, enabled INTEGER NOT NULL, PRIMARY KEY(ledger_id,skill)
  );`,
+	`DROP TABLE IF EXISTS account_types;`,
+	`CREATE TABLE chat_conversations (
+ id TEXT PRIMARY KEY,
+ ledger_id TEXT NOT NULL,
+ user_id TEXT NOT NULL,
+ title TEXT NOT NULL,
+ created_at TEXT NOT NULL,
+ updated_at TEXT NOT NULL,
+ FOREIGN KEY(ledger_id,user_id) REFERENCES ledger_members(ledger_id,user_id) ON DELETE CASCADE
+ );
+ CREATE TABLE chat_messages (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ conversation_id TEXT NOT NULL REFERENCES chat_conversations(id) ON DELETE CASCADE,
+ role TEXT NOT NULL CHECK(role IN ('user','assistant')),
+ content TEXT NOT NULL,
+ created_at TEXT NOT NULL
+ );
+ CREATE INDEX chat_conversations_owner ON chat_conversations(ledger_id,user_id,updated_at);
+ CREATE INDEX chat_messages_conversation ON chat_messages(conversation_id,id);`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

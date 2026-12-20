@@ -33,11 +33,6 @@ type Position struct {
 	CurrencySymbol string
 }
 
-type AccountType struct {
-	Prefix string
-	Name   string
-}
-
 type OpenAccount struct {
 	Account  string
 	OpenedOn string
@@ -146,6 +141,9 @@ func (s *Service) OpenAccount(ctx context.Context, l db.Ledger, form OpenAccount
 	if _, err := s.Store.CompareAndBumpRevision(ctx, l.ID, expectedRevision); err != nil {
 		return nil, err
 	}
+	if err := s.snapshot(ctx, l, actor, "open_account", form.Account); err != nil {
+		return nil, err
+	}
 	if err := repository.AppendAccountDirective(l.DataPath, accountPrefix(form.Account), line); err != nil {
 		return nil, err
 	}
@@ -242,6 +240,9 @@ func (s *Service) BatchOpenAccounts(ctx context.Context, l db.Ledger, forms []Op
 	if _, err := s.Store.CompareAndBumpRevision(ctx, l.ID, expectedRevision); err != nil {
 		return BatchOpenResult{}, err
 	}
+	if err := s.snapshot(ctx, l, actor, "open_account_batch", strings.Join(createdNames, ", ")); err != nil {
+		return BatchOpenResult{}, err
+	}
 	if err := repository.AppendAccountDirectiveBatch(l.DataPath, items); err != nil {
 		return BatchOpenResult{}, err
 	}
@@ -258,6 +259,9 @@ func (s *Service) CloseAccount(ctx context.Context, l db.Ledger, name, closedOn 
 	}
 	line := closedOn + " close " + name
 	if _, err := s.Store.CompareAndBumpRevision(ctx, l.ID, expectedRevision); err != nil {
+		return nil, err
+	}
+	if err := s.snapshot(ctx, l, actor, "close_account", name); err != nil {
 		return nil, err
 	}
 	if err := repository.AppendAccountDirective(l.DataPath, accountPrefix(name), line); err != nil {
@@ -318,6 +322,9 @@ func (s *Service) ReopenAccount(ctx context.Context, l db.Ledger, name, openedOn
 	if _, err := s.Store.CompareAndBumpRevision(ctx, l.ID, expectedRevision); err != nil {
 		return nil, err
 	}
+	if err := s.snapshot(ctx, l, actor, "reopen_account", name); err != nil {
+		return nil, err
+	}
 	if err := repository.AppendAccountDirective(l.DataPath, accountPrefix(name), line); err != nil {
 		return nil, err
 	}
@@ -339,37 +346,13 @@ func (s *Service) BalanceAccount(ctx context.Context, l db.Ledger, name, date, n
 	if _, err := s.Store.CompareAndBumpRevision(ctx, l.ID, expectedRevision); err != nil {
 		return err
 	}
+	if err := s.snapshot(ctx, l, actor, "balance_account", name); err != nil {
+		return err
+	}
 	if err := repository.AppendMonthTransaction(l.DataPath, month, text); err != nil {
 		return err
 	}
 	return s.audit(ctx, l, actor, "balance_account", name)
-}
-
-func (s *Service) ListAccountTypes(ctx context.Context, l db.Ledger) ([]AccountType, error) {
-	rows, err := s.Store.ListAccountTypes(ctx, l.ID)
-	if err != nil {
-		return nil, err
-	}
-	result := make([]AccountType, 0, len(rows))
-	for _, r := range rows {
-		result = append(result, AccountType{Prefix: r.Prefix, Name: r.Name})
-	}
-	return result, nil
-}
-
-func (s *Service) UpsertAccountType(ctx context.Context, l db.Ledger, t AccountType, expectedRevision int64, actor Actor) error {
-	unlock := s.lockLedger(l.ID)
-	defer unlock()
-	if t.Prefix == "" || t.Name == "" {
-		return errors.New("prefix and name are required")
-	}
-	if _, err := s.Store.CompareAndBumpRevision(ctx, l.ID, expectedRevision); err != nil {
-		return err
-	}
-	if err := s.Store.UpsertAccountType(ctx, l.ID, t.Prefix, t.Name); err != nil {
-		return err
-	}
-	return s.audit(ctx, l, actor, "upsert_account_type", t.Prefix)
 }
 
 type accountPosition struct {

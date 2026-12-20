@@ -515,7 +515,7 @@ export interface paths {
         put?: never;
         /**
          * 导入备份 zip 到已有账本
-         * @description 覆盖账本文件（被覆盖文件先快照到 bak/），通过 bean-check 校验后写入并递增修订号。
+         * @description 覆盖账本文件（覆盖前先提交 Git 快照），通过 bean-check 校验后写入并递增修订号。
          */
         post: {
             parameters: {
@@ -1007,38 +1007,16 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/ledgers/{ledger_id}/account-types": {
+    "/ledgers/{ledger_id}/receipts/recognize": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** 账户类型映射（前缀 → 名称） */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    ledger_id: components["parameters"]["LedgerId"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description 类型映射 */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["AccountTypeMapping"][];
-                    };
-                };
-            };
-        };
+        get?: never;
         put?: never;
-        /** 新增账户类型 */
+        /** 识别单笔账单并查找已有交易 */
         post: {
             parameters: {
                 query?: never;
@@ -1050,12 +1028,81 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["AccountTypeMapping"];
+                    "multipart/form-data": {
+                        /** Format: binary */
+                        file: string;
+                        /** @description 修正后的 Receipt JSON，仅重新匹配，不调用 AI */
+                        receipt?: string;
+                    };
                 };
             };
             responses: {
-                /** @description 已新增 */
-                201: {
+                /** @description 仅预览，未入账 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            receipt: components["schemas"]["Receipt"];
+                            /** Format: int64 */
+                            revision: number;
+                            matches: components["schemas"]["Transaction"][];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ledgers/{ledger_id}/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 确认入账或将原件关联到已有交易 */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description 当前账本修订号；不匹配时返回 409 LEDGER_STALE */
+                    "If-Revision-Match": components["parameters"]["IfRevisionMatch"];
+                };
+                path: {
+                    ledger_id: components["parameters"]["LedgerId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        /** Format: binary */
+                        file: string;
+                        /** @description Receipt JSON */
+                        receipt: string;
+                        /** @description 已有交易 ID */
+                        target?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description 已归档 */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description 重复文件、疑似重复交易或账本版本冲突 */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1063,6 +1110,52 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ledgers/{ledger_id}/receipts/{receipt_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 下载账单原件 */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ledger_id: components["parameters"]["LedgerId"];
+                    receipt_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 账单文件 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/octet-stream": string;
+                    };
+                };
+                /** @description 文件不存在 */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1320,92 +1413,6 @@ export interface paths {
         };
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ledgers/{ledger_id}/templates": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 交易模板列表 */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    ledger_id: components["parameters"]["LedgerId"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description 模板列表 */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["TransactionTemplate"][];
-                    };
-                };
-            };
-        };
-        put?: never;
-        /** 新建模板 */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    ledger_id: components["parameters"]["LedgerId"];
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["TransactionTemplate"];
-                };
-            };
-            responses: {
-                /** @description 创建成功 */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["TransactionTemplate"];
-                    };
-                };
-            };
-        };
-        /** 删除模板 */
-        delete: {
-            parameters: {
-                query: {
-                    template_id: string;
-                };
-                header?: never;
-                path: {
-                    ledger_id: components["parameters"]["LedgerId"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description 已删除 */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
         options?: never;
         head?: never;
         patch?: never;
@@ -2341,6 +2348,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ledgers/{ledger_id}/ai/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ledger_id: components["parameters"]["LedgerId"];
+            };
+            cookie?: never;
+        };
+        /** 当前成员在本账本的对话列表 */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ledger_id: components["parameters"]["LedgerId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 按最近更新时间倒序的对话列表 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChatConversation"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ledgers/{ledger_id}/ai/conversations/{conversation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ledger_id: components["parameters"]["LedgerId"];
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        /** 读取一条对话及其消息 */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ledger_id: components["parameters"]["LedgerId"];
+                    conversation_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 对话详情 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChatConversationDetail"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /** 删除一条对话及其消息 */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ledger_id: components["parameters"]["LedgerId"];
+                    conversation_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 已删除 */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ledgers/{ledger_id}/ai/record/chat": {
         parameters: {
             query?: never;
@@ -2352,7 +2462,7 @@ export interface paths {
         put?: never;
         /**
          * 账本对话（交易草稿、待开户清单、查询分析）
-         * @description 传入对话历史与当前草稿，AI 返回调整后的完整草稿数组；前端勾选后逐笔创建。
+         * @description 传入对话历史与当前草稿，AI 返回调整后的完整草稿数组；前端勾选后逐笔创建。每轮成功对话会保存到当前成员的对话记录，传 conversation_id 续写，不传则新建对话。
          */
         post: {
             parameters: {
@@ -2857,13 +2967,14 @@ export interface components {
                 reason: string;
             }[];
         };
+        SuggestedAccounts: {
+            /** @example Assets:Bank:招商银行 */
+            account: string;
+            /** @description 多币种用逗号分隔 */
+            currency?: string;
+        }[];
         AiAccountsResult: {
-            accounts: {
-                /** @example Assets:Bank:招商银行 */
-                account: string;
-                /** @description 多币种用逗号分隔 */
-                currency?: string;
-            }[];
+            accounts: components["schemas"]["SuggestedAccounts"];
             notes?: string;
         };
         AccountDetail: components["schemas"]["Account"] & {
@@ -2873,11 +2984,14 @@ export interface components {
             pnl?: string;
             balance_trend?: components["schemas"]["StatsPoint"][];
         };
-        AccountTypeMapping: {
-            /** @example Assets */
-            prefix: string;
-            /** @example 资产 */
-            name: string;
+        Receipt: {
+            /** Format: date */
+            date: string;
+            amount: string;
+            currency: string;
+            payee: string;
+            debit: string;
+            credit: string;
         };
         Transaction: {
             id: string;
@@ -2932,14 +3046,6 @@ export interface components {
             /** Format: date */
             date?: string;
             label?: string;
-        };
-        TransactionTemplate: {
-            id?: string;
-            name: string;
-            payee?: string;
-            narration: string;
-            tags?: string[];
-            postings: components["schemas"]["Posting"][];
         };
         Event: {
             /** Format: date */
@@ -3017,6 +3123,24 @@ export interface components {
                 enabled: boolean;
             }[];
         };
+        ChatConversation: {
+            id: string;
+            title: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ChatMessage: {
+            /** @enum {string} */
+            role: "user" | "assistant";
+            content: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ChatConversationDetail: components["schemas"]["ChatConversation"] & {
+            messages: components["schemas"]["ChatMessage"][];
+        };
         /** @description Current Studio conversation hints. Never grants ledger access or executes actions. */
         AgentTask: {
             allocation?: {
@@ -3036,9 +3160,10 @@ export interface components {
             }[];
         };
         AiChatResult: {
+            conversation_id?: string;
             task?: components["schemas"]["AgentTask"];
-            accounts?: components["schemas"]["AiAccountsResult"]["accounts"];
-            drafts?: components["schemas"]["AiRecordBatchResult"]["drafts"];
+            accounts?: components["schemas"]["SuggestedAccounts"];
+            drafts?: components["schemas"]["Transaction"][];
             notes?: string;
             panels?: {
                 tool: string;
@@ -3050,8 +3175,10 @@ export interface components {
             }[];
         };
         AiRecordChatRequest: {
+            /** @description 不传则新建对话 */
+            conversation_id?: string;
             task?: components["schemas"]["AgentTask"];
-            accounts?: components["schemas"]["AiAccountsResult"]["accounts"];
+            accounts?: components["schemas"]["SuggestedAccounts"];
             messages: {
                 /** @enum {string} */
                 role: "user" | "assistant";

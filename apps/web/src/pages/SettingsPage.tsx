@@ -117,7 +117,7 @@ export function SettingsPage() {
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">写前备份</p>
-                <p className="mt-0.5 text-sm">{l.is_bak ? '已开启（bak/ 快照）' : '已关闭'}</p>
+                <p className="mt-0.5 text-sm">{l.is_bak ? '已开启（Git 快照）' : '已关闭'}</p>
               </div>
             </CardContent>
           </Card>

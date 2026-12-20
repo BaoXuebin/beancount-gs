@@ -2,7 +2,14 @@ import { useAccountBatch, writeAccounts } from './AccountBatch'
 import type { AiAccountSuggestion } from '@/api/types'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, request } from '@/api/client'
-import type { AiRecordBatchResult, AgentTask, Transaction, TransactionCreate } from '@/api/types'
+import type {
+  AiRecordBatchResult,
+  AgentTask,
+  ChatConversation,
+  ChatConversationDetail,
+  Transaction,
+  TransactionCreate,
+} from '@/api/types'
 
 interface ChatMsg {
   role: 'user' | 'assistant'
@@ -85,14 +92,40 @@ export function useLedgerChat(ledgerId: string, currency: string, showPanel: (pa
   const [posting, setCreating] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<{ created: number; failed: string[] } | null>(null)
+  const [conversationId, setConversationId] = useState<string | null>(null)
 
   const chatUrl = '/ledgers/' + ledgerId + '/ai/record/chat'
   const abortRef = useRef<AbortController | null>(null)
+  const session = useRef(0)
 
   useEffect(() => () => abortRef.current?.abort(), [])
   const historyStart = useRef(0)
   const task = useRef<AgentTask>({})
   const reviewTask = useRef<AgentTask>({})
+
+  useEffect(() => {
+    let cancelled = false
+    const seq = ++session.current
+    request<ChatConversation[]>('/ledgers/' + ledgerId + '/ai/conversations')
+      .then(async (list) => {
+        if (cancelled || seq !== session.current || list.length === 0) return
+        const detail = await request<ChatConversationDetail>(
+          `/ledgers/${ledgerId}/ai/conversations/${list[0].id}`,
+        )
+        if (cancelled || seq !== session.current) return
+        setConversationId(detail.id)
+        setMessages(detail.messages.map((m) => ({ role: m.role, content: m.content })))
+        historyStart.current = 0
+        task.current = {}
+        reviewTask.current = {}
+      })
+      .catch(() => {
+        // 历史记录读取失败不应阻塞新对话
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [ledgerId])
 
   const opening = useAccountBatch(ledgerId, message => {
     historyStart.current = messages.length + 1
@@ -118,6 +151,7 @@ export function useLedgerChat(ledgerId: string, currency: string, showPanel: (pa
   const send = async () => {
     const text = input.trim()
     if (!text || busy || creating) return
+    session.current++
     const nextMessages = [...messages, { role: 'user' as const, content: text }]
     setMessages(nextMessages)
     setInput('')
@@ -127,9 +161,10 @@ export function useLedgerChat(ledgerId: string, currency: string, showPanel: (pa
     const controller = new AbortController()
     abortRef.current = controller
     try {
-      const res = await request<Partial<AiRecordBatchResult> & {task?: AgentTask; panels?: QueryPanel[]; accounts?: AiAccountSuggestion[]}>(chatUrl, {
+      const res = await request<Partial<AiRecordBatchResult> & { conversation_id?: string; task?: AgentTask; panels?: QueryPanel[]; accounts?: AiAccountSuggestion[] }>(chatUrl, {
         method: 'POST',
         body: JSON.stringify({
+          conversation_id: conversationId ?? undefined,
           task: task.current,
           messages: nextMessages.slice(historyStart.current).slice(-12),
           accounts: automatic ? [] : opening.rows,
@@ -138,6 +173,7 @@ export function useLedgerChat(ledgerId: string, currency: string, showPanel: (pa
         signal: controller.signal,
       })
       if (controller.signal.aborted) return
+      if (res.conversation_id) setConversationId(res.conversation_id)
       task.current = res.task ?? {}
       if (automatic && (res.accounts?.length || res.drafts?.length)) {
         setBusy(false)
@@ -265,9 +301,11 @@ export function useLedgerChat(ledgerId: string, currency: string, showPanel: (pa
 
   function reset() {
     if (busy || creating || ((drafts.length || opening.rows.length) && !window.confirm('清空当前对话、全部待确认内容？'))) return
+    session.current++
     historyStart.current = 0
     task.current = {}
     reviewTask.current = {}
+    setConversationId(null)
     setInput('')
     setQuery(null)
     opening.replace([])
@@ -278,13 +316,38 @@ export function useLedgerChat(ledgerId: string, currency: string, showPanel: (pa
     setError(null)
   }
 
+  async function openConversation(id: string) {
+    if (id === conversationId) return
+    if (busy || creating) throw new Error('请等待当前操作完成')
+    const detail = await request<ChatConversationDetail>(`/ledgers/${ledgerId}/ai/conversations/${id}`)
+    session.current++
+    abortRef.current?.abort()
+    historyStart.current = 0
+    task.current = {}
+    reviewTask.current = {}
+    setInput('')
+    setQuery(null)
+    opening.replace([])
+    showPanel(false)
+    setDrafts([])
+    setResult(null)
+    setError(null)
+    setConversationId(detail.id)
+    setMessages(detail.messages.map((m) => ({ role: m.role, content: m.content })))
+  }
+
   function removeDraft(key: string) {
     if (task.current.focus === key) task.current.focus = undefined
     historyStart.current = messages.length
     setDrafts(prev => prev.filter(d => d.key !== key))
   }
 
-  return { automatic, changeStrategy, pending, opening, query, messages, drafts, input, setInput, send, stop: () => abortRef.current?.abort(), reset,
+  const receiptSaved = (content: string) => {
+    setMessages(prev => [...prev, { role: 'assistant', content }])
+    onCreated(false)
+  }
+  return { receiptSaved, automatic, changeStrategy, pending, opening, query, messages, drafts, input, setInput, send, stop: () => abortRef.current?.abort(), reset,
+    conversationId, openConversation,
     busy, creating, error, result, selectedCount, toggleAll, createSelected, updateDraft,
     updatePosting, removeDraft, currency }
 }

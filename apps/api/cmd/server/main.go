@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"syscall"
 	"time"
@@ -135,11 +136,17 @@ func main() {
 		slog.Error("load Beanly skills", "err", err)
 		os.Exit(1)
 	}
-	ledgerService := &ledger.Service{Skills: skills, Store: store, Engine: beancount.CmdEngine{}, AI: aiClient}
+	ledgerService := &ledger.Service{
+		Skills: skills, Store: store, Engine: beancount.NewWorker(), AI: aiClient,
+		SnapshotRoot: filepath.Join(cfg.DataRoot, "backups", "git"),
+	}
 	backupHandlers := &httpapi.BackupHandlers{Store: store, Service: ledgerService, DataRoot: cfg.DataRoot}
 	authed.POST("/ledgers/import", backupHandlers.ImportAsNew)
 	authed.POST("/ledgers/:ledger_id/import", backupHandlers.ImportInto)
 	txnHandlers := &httpapi.TransactionHandlers{Store: store, Service: ledgerService}
+	authed.POST("/ledgers/:ledger_id/receipts/recognize", txnHandlers.RecognizeReceipt)
+	authed.POST("/ledgers/:ledger_id/receipts", txnHandlers.SaveReceipt)
+	authed.GET("/ledgers/:ledger_id/receipts/:receipt_id", txnHandlers.DownloadReceipt)
 	authed.GET("/ledgers/:ledger_id/transactions", txnHandlers.List)
 	authed.POST("/ledgers/:ledger_id/transactions", txnHandlers.Create)
 	authed.GET("/ledgers/:ledger_id/transactions/:transaction_id", txnHandlers.Get)
@@ -156,13 +163,11 @@ func main() {
 	authed.POST("/ledgers/:ledger_id/accounts/:account", accountHandlers.Close)
 	authed.PUT("/ledgers/:ledger_id/accounts/:account", accountHandlers.Reopen)
 	authed.POST("/ledgers/:ledger_id/accounts/:account/balance", accountHandlers.Balance)
-	authed.GET("/ledgers/:ledger_id/account-types", accountHandlers.ListTypes)
 
 	currencyHandlers := &httpapi.CurrencyHandlers{Store: store, Service: ledgerService}
 	authed.GET("/ledgers/:ledger_id/currencies", currencyHandlers.List)
 	authed.POST("/ledgers/:ledger_id/currencies", currencyHandlers.Add)
 	authed.POST("/ledgers/:ledger_id/currencies/sync", currencyHandlers.Sync)
-	authed.POST("/ledgers/:ledger_id/account-types", accountHandlers.AddType)
 
 	statsHandlers := &httpapi.StatsHandlers{Store: store, Service: ledgerService}
 	authed.GET("/ledgers/:ledger_id/stats/total", statsHandlers.Total)
@@ -174,6 +179,16 @@ func main() {
 	importHandlers := &httpapi.ImportHandlers{Store: store, Service: ledgerService}
 	authed.POST("/ledgers/:ledger_id/imports/:source", importHandlers.Preview)
 	authed.POST("/ledgers/:ledger_id/imports/:source/confirm", importHandlers.Confirm)
+
+	eventHandlers := &httpapi.EventHandlers{Store: store, Service: ledgerService}
+	authed.GET("/ledgers/:ledger_id/events", eventHandlers.List)
+	authed.POST("/ledgers/:ledger_id/events", eventHandlers.Create)
+	authed.DELETE("/ledgers/:ledger_id/events", eventHandlers.Delete)
+
+	sourceFileHandlers := &httpapi.SourceFileHandlers{Store: store, Service: ledgerService}
+	authed.GET("/ledgers/:ledger_id/source-files", sourceFileHandlers.List)
+	authed.GET("/ledgers/:ledger_id/source-files/*path", sourceFileHandlers.Get)
+	authed.PUT("/ledgers/:ledger_id/source-files/*path", sourceFileHandlers.Update)
 
 	mcpServer := mcpapi.New(store, ledgerService, cfg.DataRoot)
 	aiHandlers := &httpapi.AIHandlers{Store: store, Service: ledgerService, MCP: mcpServer}
@@ -194,6 +209,9 @@ func main() {
 	authed.DELETE("/ledgers/:ledger_id/skills/:skill_id", aiHandlers.Skills)
 	authed.GET("/ledgers/:ledger_id/ai/memory", aiHandlers.Memory)
 	authed.PUT("/ledgers/:ledger_id/ai/memory", aiHandlers.Memory)
+	authed.GET("/ledgers/:ledger_id/ai/conversations", aiHandlers.Conversations)
+	authed.GET("/ledgers/:ledger_id/ai/conversations/:conversation_id", aiHandlers.Conversations)
+	authed.DELETE("/ledgers/:ledger_id/ai/conversations/:conversation_id", aiHandlers.Conversations)
 	authed.POST("/ledgers/:ledger_id/ai/record/chat", aiHandlers.Chat)
 	authed.POST("/ledgers/:ledger_id/ai/accounts", aiHandlers.Accounts)
 	authed.POST("/ledgers/:ledger_id/ai/summarize", aiHandlers.Summarize)
@@ -203,6 +221,8 @@ func main() {
 	authed.GET("/api-keys", keyHandlers.List)
 	authed.POST("/api-keys", keyHandlers.Create)
 	authed.DELETE("/api-keys/:key_id", keyHandlers.Revoke)
+	auditHandlers := &httpapi.AuditHandlers{Store: store}
+	authed.GET("/audit-logs", auditHandlers.List)
 
 	// MCP Server（Streamable HTTP，Bearer API Key 认证）
 

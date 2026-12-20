@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -61,6 +62,10 @@ func (s *Service) Get(ctx context.Context, l db.Ledger, id string) (*Transaction
 func (s *Service) Create(ctx context.Context, l db.Ledger, t Transaction, expectedRevision int64, actor Actor) (*Transaction, error) {
 	unlock := s.lockLedger(l.ID)
 	defer unlock()
+	return s.createLocked(ctx, l, t, expectedRevision, actor, nil)
+}
+
+func (s *Service) createLocked(ctx context.Context, l db.Ledger, t Transaction, expectedRevision int64, actor Actor, receipt *ReceiptFile) (*Transaction, error) {
 	book, err := readBook(l.DataPath)
 	if err != nil {
 		return nil, err
@@ -79,7 +84,19 @@ func (s *Service) Create(ctx context.Context, l db.Ledger, t Transaction, expect
 	if err != nil {
 		return nil, err
 	}
+	if err := s.snapshot(ctx, l, actor, "create_transaction", t.Date); err != nil {
+		return nil, err
+	}
+	if receipt != nil {
+		if err := receipt.save(l); err != nil {
+			return nil, err
+		}
+		text += "\n\n" + receipt.directive(t.Date, t.Postings[1].Account)
+	}
 	if err := repository.AppendMonthTransaction(l.DataPath, monthStr, text); err != nil {
+		if receipt != nil {
+			receipt.remove(l)
+		}
 		return nil, fmt.Errorf("append month file: %w", err)
 	}
 	for _, line := range priceLines {
@@ -120,11 +137,19 @@ func (s *Service) Update(ctx context.Context, l db.Ledger, id string, t Transact
 	if err != nil {
 		return nil, fmt.Errorf("print transaction: %w", err)
 	}
+	for _, link := range old.Links {
+		if strings.HasPrefix(link, "receipt-") && !slices.Contains(t.Links, link) {
+			t.Links = append(t.Links, link)
+		}
+	}
 	text, priceLines, err := BuildBeanText(t, l.OperatingCurrency)
 	if err != nil {
 		return nil, err
 	}
 	if _, err := s.Store.CompareAndBumpRevision(ctx, l.ID, expectedRevision); err != nil {
+		return nil, err
+	}
+	if err := s.snapshot(ctx, l, actor, "update_transaction", id); err != nil {
 		return nil, err
 	}
 
@@ -174,6 +199,9 @@ func (s *Service) Delete(ctx context.Context, l db.Ledger, id string, expectedRe
 	if _, err := s.Store.CompareAndBumpRevision(ctx, l.ID, expectedRevision); err != nil {
 		return err
 	}
+	if err := s.snapshot(ctx, l, actor, "delete_transaction", id); err != nil {
+		return err
+	}
 	oldFile, err := s.monthFilePath(l, old.Date)
 	if err != nil {
 		return err
@@ -201,6 +229,9 @@ func (s *Service) UpdateRawText(ctx context.Context, l db.Ledger, id, raw string
 		return fmt.Errorf("print transaction: %w", err)
 	}
 	if _, err := s.Store.CompareAndBumpRevision(ctx, l.ID, expectedRevision); err != nil {
+		return err
+	}
+	if err := s.snapshot(ctx, l, actor, "update_raw_text", id); err != nil {
 		return err
 	}
 	oldFile, err := s.monthFilePath(l, old.Date)

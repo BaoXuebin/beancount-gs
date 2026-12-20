@@ -253,20 +253,8 @@ func (s *Server) writeSourceFile(ctx context.Context, args map[string]any) (any,
 	if err != nil {
 		return nil, err
 	}
-	path, err := safeJoin(l.DataPath, strArg(args, "path"))
-	if err != nil {
-		return nil, err
-	}
-	if _, err := s.Store.CompareAndBumpRevision(ctx, l.ID, l.Revision); err != nil {
-		return nil, fmt.Errorf("修订号过期：%w", err)
-	}
-	if err := os.WriteFile(path, []byte(strArg(args, "content")), 0o644); err != nil {
-		return nil, err
-	}
-	if err := s.Store.InsertAuditLog(ctx, db.AuditParams{
-		LedgerID: l.ID, UserID: user.ID, Actor: "mcp:" + user.Login,
-		Action: "write_source_file", Object: strArg(args, "path"),
-	}); err != nil {
+	if err := s.Service.WriteSourceFile(ctx, l, strArg(args, "path"), strArg(args, "content"), l.Revision,
+		ledger.Actor{UserID: user.ID, Login: "mcp:" + user.Login}); err != nil {
 		return nil, err
 	}
 	return map[string]bool{"written": true}, nil

@@ -19,6 +19,7 @@ import (
 	"github.com/beancount-gs/api/internal/db"
 	"github.com/beancount-gs/api/internal/http/gen"
 	"github.com/beancount-gs/api/internal/ledger"
+	"github.com/beancount-gs/api/internal/repository"
 	"github.com/beancount-gs/api/internal/security"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -173,9 +174,17 @@ func TestBackupImportNewAndInto(t *testing.T) {
 	if err != nil || !bytes.Contains(content, []byte("; imported-again")) {
 		t.Fatalf("index.bean not replaced: %v %q", err, content)
 	}
-	backups, err := filepath.Glob(filepath.Join(*created.Ledger.DataPath, "bak", "*", "index.bean"))
-	if err != nil || len(backups) == 0 {
-		t.Fatalf("expected bak snapshot of index.bean, got %v %v", backups, err)
+	repoDir := filepath.Join(filepath.Dir(*created.Ledger.DataPath), ".beanly-backups", created.Ledger.Id+".git")
+	snaps, err := repository.ListSnapshots(ctx, repoDir)
+	if err != nil || len(snaps) == 0 || !strings.Contains(snaps[0].Message, "import_backup") {
+		t.Fatalf("expected git snapshot before import, got %v %+v", err, snaps)
+	}
+	oldIndex, err := repository.ReadSnapshotFile(ctx, repoDir, snaps[0].Hash, "index.bean")
+	if err != nil || !strings.Contains(oldIndex, "2021-01-01 open Assets:Cash") {
+		t.Fatalf("git snapshot should contain pre-import index.bean: %v %q", err, oldIndex)
+	}
+	if _, err := os.Stat(filepath.Join(*created.Ledger.DataPath, "bak")); !os.IsNotExist(err) {
+		t.Fatalf("bak directory should no longer be created: %v", err)
 	}
 
 	// 3) 修订号冲突返回 409
@@ -279,7 +288,7 @@ func TestBackupImportRootDirAndSkipValidation(t *testing.T) {
 		checker.issues = []string{"invalid transaction"}
 	}
 	badZip := buildBackupZip(t, map[string]string{
-		"index.bean":       "option \"operating_currency\" \"CNY\"\ninclude \"./month/2024-07.bean\"\n",
+		"index.bean":         "option \"operating_currency\" \"CNY\"\ninclude \"./month/2024-07.bean\"\n",
 		"month/2024-07.bean": "2024-07-01 * \"a\" \"b\"\n  Expenses:Food 1.00 CNY\n  Assets:Cash\ntest\n",
 	})
 	var body2 bytes.Buffer

@@ -2,8 +2,10 @@ package repository
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 )
@@ -98,4 +100,37 @@ func writeLines(path string, lines []string) error {
 		}
 	}
 	return w.Flush()
+}
+
+// LinkReceipt preserves the original postings, comments and metadata.
+func LinkReceipt(path string, printed []string, link, document string) error {
+	lines, err := readLines(path)
+	if err != nil {
+		return err
+	}
+	for i, v := range printed {
+		printed[i] = normalizeBeanLine(v)
+	}
+	start, end := findConsecutiveMatch(lines, printed)
+	if start < 0 {
+		return fmt.Errorf("未定位到原始交易")
+	}
+	if next, _ := findConsecutiveMatch(lines[end:], printed); next >= 0 {
+		return fmt.Errorf("多笔交易内容相同，无法安全关联")
+	}
+	header := lines[start]
+	if strings.Contains(header, ";") {
+		return fmt.Errorf("请先移除交易标题中的分号再关联")
+	}
+	lines[start] = header + " ^" + link
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".receipt-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	_, err = tmp.WriteString(strings.Join(append(lines, "", document, ""), "\n"))
+	if err = errors.Join(err, tmp.Close()); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
 }

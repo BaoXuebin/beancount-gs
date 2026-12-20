@@ -1,9 +1,7 @@
-import { Link, useParams } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 
 export function ExportPage() {
-  const { ledgerId = '' } = useParams()
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -11,9 +9,6 @@ export function ExportPage() {
           <h1 className="text-xl font-semibold">导出与备份</h1>
           <p className="mt-1 text-sm text-muted-foreground">数据可随时带走，账本文件即资产</p>
         </div>
-        <Link to={`/ledgers/${ledgerId}/settings`} className={buttonVariants({ variant: 'outline' })}>
-          返回设置
-        </Link>
       </div>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
@@ -35,7 +30,7 @@ export function ExportPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">导出元数据</CardTitle>
-            <CardDescription>交易模板 / 账户类型 / 币种配置（JSON）</CardDescription>
+            <CardDescription>币种配置（JSON）</CardDescription>
           </CardHeader>
           <CardContent>
             <button
@@ -52,10 +47,10 @@ export function ExportPage() {
       <Card className="mt-4">
         <CardHeader>
           <CardTitle className="text-base">备份历史</CardTitle>
-          <CardDescription>写前快照自动备份到 bak/；SQLite 元数据每日快照</CardDescription>
+          <CardDescription>写前快照自动提交到账本 Git 仓库；SQLite 元数据使用独立快照</CardDescription>
         </CardHeader>
         <CardContent className="text-sm text-muted-foreground">
-          最近备份：由服务端 cron 每日执行；写前快照随每次编辑生成。
+          写前快照在编辑前自动生成，Git 仓库自动去重压缩；旧版 bak/ 快照不再新增。
         </CardContent>
       </Card>
     </div>
