@@ -217,7 +217,7 @@ export function AccountTree({ accounts, onSelect, onAddChild }: AccountTreeProps
     const Icon =
       depth === 0 && crumbs.length === 0 && hasChildren
         ? meta.icon
-        : accountIcon(head.name, type, hasChildren)
+        : accountIcon(head.path.split(':').slice(1).join(':') || head.name, type, hasChildren)
     const balancesText = isLeaf ? '' : formatBalances(head.balances)
     const amount = isLeaf && head.account ? leafAmount(head.account) : balancesText
     const currencies = head.account ? accountCurrencies(head.account) : []

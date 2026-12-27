@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type KeyboardEvent } from 'react'
 import { useParams, useSearchParams, useOutletContext } from 'react-router-dom'
-import { Eye, Loader2, Pencil, RefreshCw, Trash2, type LucideIcon } from 'lucide-react'
+import { Eye, Loader2, Paperclip, Pencil, RefreshCw, Trash2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -36,11 +36,11 @@ import { ApiError, request } from '@/api/client'
 import { useFetch } from '@/api/useFetch'
 import type { Ledger, Transaction, TransactionListResponse } from '@/api/types'
 import { cn } from '@/lib/utils'
-import { ACCOUNT_TYPE_META, accountIcon, type AccountType } from '@/lib/accountMeta'
+import { ACCOUNT_TYPE_META, accountIcon, type AccountIconComponent, type AccountType } from '@/lib/accountMeta'
 import { TransactionViewDialog } from '@/components/TransactionViewDialog'
 import { TransactionEditDialog } from '@/components/TransactionEditDialog'
 import { RecordActions } from '@/components/RecordActions'
-import { transactionSummary } from '@/lib/transactionSummary'
+import { receiptIds, transactionSummary } from '@/lib/transactionSummary'
 
 const PAGE_SIZE = 10000
 
@@ -62,25 +62,34 @@ function currentMonth(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
 }
 
-/** 取交易的代表性账户：优先支出腿，其次收入腿，最后第一条分录。 */
-function representativeAccount(t: Transaction): string {
+/** 取交易的代表性账户：指定类型 tab 时优先该类型腿，否则优先支出、收入，最后第一条分录。 */
+function representativeAccount(t: Transaction, preferredType?: string): string {
+  const byTab = preferredType
+    ? t.postings.find((p) => p.account.startsWith(`${preferredType}:`))
+    : undefined
   const preferred =
+    byTab ??
     t.postings.find((p) => p.account.startsWith('Expenses:')) ??
     t.postings.find((p) => p.account.startsWith('Income:')) ??
     t.postings[0]
   return preferred?.account ?? ''
 }
 
-function TransactionIcon({ t }: { t: Transaction }) {
-  const parts = representativeAccount(t).split(':').filter(Boolean)
+function TransactionIcon({ t, accountType }: { t: Transaction; accountType?: string }) {
+  const account = representativeAccount(t, accountType)
+  const parts = account.split(':').filter(Boolean)
   const type = (parts[0] ?? '') as AccountType
   const meta = ACCOUNT_TYPE_META[type]
   if (!meta) {
     const Fallback = ACCOUNT_TYPE_META.Expenses.icon
     return <Fallback className="size-4 shrink-0 text-muted-foreground" />
   }
-  const Icon: LucideIcon = accountIcon(parts.slice(1).join(':'), type, false)
-  return <Icon className={cn('size-4 shrink-0', meta.iconClass)} />
+  const Icon: AccountIconComponent = accountIcon(parts.slice(1).join(':'), type, false)
+  return (
+    <span title={account} className="inline-flex">
+      <Icon className={cn('size-4 shrink-0', meta.iconClass)} />
+    </span>
+  )
 }
 
 export function TransactionsPage() {
@@ -357,35 +366,50 @@ export function TransactionsPage() {
                       </TableCell>
                     </TableRow>
                   ))
-                : txns.data?.items.map((t) => (
+                : txns.data?.items.map((t) => {
+                  const attachments = receiptIds(t).length
+                  return (
                 <TableRow key={t.id}>
-                  <TableCell className="align-top pt-2.5">
-                    <TransactionIcon t={t} />
+                  <TableCell>
+                    <TransactionIcon t={t} accountType={accountType} />
                   </TableCell>
-                  <TableCell className="align-top whitespace-nowrap">
+                  <TableCell className="whitespace-nowrap">
                     {t.date}
                   </TableCell>
-                  <TableCell className="align-top">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 break-words">
-                      {t.payee && <span className="font-semibold">{t.payee}</span>}
+                  <TableCell className="max-w-0">
+                    <div
+                      className="flex min-w-0 items-center gap-2 overflow-hidden"
+                      title={[t.payee, t.narration, ...(t.tags ?? []).map((tagName) => `#${tagName}`)].filter(Boolean).join(' ')}
+                    >
+                      {t.payee && <span className="max-w-[45%] shrink-0 truncate">{t.payee}</span>}
                       {t.narration && (
-                        <span className="text-muted-foreground">{t.narration}</span>
+                        <span className="min-w-0 truncate text-muted-foreground">{t.narration}</span>
                       )}
                       {t.tags && t.tags.length > 0 && (
-                        <span className="flex flex-wrap gap-1">
+                        <span className="flex shrink-0 items-center gap-1">
                           {t.tags.map((tagName) => (
-                            <Badge key={tagName} variant="secondary" className="h-4 px-1.5 text-[10px]">
+                            <Badge key={tagName} variant="secondary" className="h-4 px-1.5 text-[10px] font-normal">
                               #{tagName}
                             </Badge>
                           ))}
                         </span>
                       )}
+                      {attachments > 0 && (
+                        <span
+                          className="inline-flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground"
+                          title={`含 ${attachments} 个附件凭证`}
+                          aria-label={`含 ${attachments} 个附件凭证`}
+                        >
+                          <Paperclip className="size-3.5" />
+                          {attachments > 1 && <span>{attachments}</span>}
+                        </span>
+                      )}
                     </div>
                   </TableCell>
-                  <TableCell className="align-top whitespace-nowrap text-right font-mono">
+                  <TableCell className="whitespace-nowrap text-right font-mono">
                     {transactionSummary(t).amount}
                   </TableCell>
-                  <TableCell className="align-top whitespace-nowrap text-right">
+                  <TableCell className="whitespace-nowrap text-right">
                     <div className="flex justify-end gap-1">
                       <button
                         type="button"
@@ -419,7 +443,8 @@ export function TransactionsPage() {
                     </div>
                   </TableCell>
                 </TableRow>
-              ))}
+                  )
+                })}
             </TableBody>
           </Table>
           {txns.data && txns.data.items.length === 0 && !txns.loading && (
