@@ -71,3 +71,26 @@ func TestGitSnapshotLifecycle(t *testing.T) {
 		t.Fatal("work tree should not contain .git")
 	}
 }
+
+func TestGitSnapshotRelativePaths(t *testing.T) {
+	t.Chdir(t.TempDir())
+	ctx := context.Background()
+	work := filepath.Join("data", "ledgers", "ledger-1")
+	if err := os.MkdirAll(work, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(work, "index.bean"), []byte("v1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	repo := filepath.Join("data", "backups", "git", "ledger-1.git")
+	if err := CommitSnapshot(ctx, repo, work, "alice attach_receipt txn-1"); err != nil {
+		t.Fatalf("relative path snapshot: %v", err)
+	}
+	snapshots, err := ListSnapshots(ctx, repo)
+	if err != nil || len(snapshots) != 1 {
+		t.Fatalf("list snapshots: %v %+v", err, snapshots)
+	}
+	if got, err := ReadSnapshotFile(ctx, repo, snapshots[0].Hash, "index.bean"); err != nil || got != "v1\n" {
+		t.Fatalf("read snapshot file: %v %q", err, got)
+	}
+}

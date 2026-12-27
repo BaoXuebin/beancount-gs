@@ -83,7 +83,15 @@ func snapshotHead(ctx context.Context, repoDir string) (string, error) {
 // CommitSnapshot commits the current workTree into a bare Git repository without
 // modifying the workTree. bak/ and .git/ are excluded.
 func CommitSnapshot(ctx context.Context, repoDir, workTree, message string) error {
-	if err := ensureSnapshotRepo(ctx, repoDir); err != nil {
+	absRepo, err := filepath.Abs(repoDir)
+	if err != nil {
+		return err
+	}
+	absWork, err := filepath.Abs(workTree)
+	if err != nil {
+		return err
+	}
+	if err := ensureSnapshotRepo(ctx, absRepo); err != nil {
 		return err
 	}
 	indexDir, err := os.MkdirTemp("", "beanly-git-index-*")
@@ -93,7 +101,7 @@ func CommitSnapshot(ctx context.Context, repoDir, workTree, message string) erro
 	defer os.RemoveAll(indexDir)
 	indexFile := filepath.Join(indexDir, "index")
 	env := []string{
-		"GIT_WORK_TREE=" + workTree,
+		"GIT_WORK_TREE=" + absWork,
 		"GIT_INDEX_FILE=" + indexFile,
 		"GIT_AUTHOR_NAME=Beanly",
 		"GIT_AUTHOR_EMAIL=beanly@local",
@@ -101,7 +109,7 @@ func CommitSnapshot(ctx context.Context, repoDir, workTree, message string) erro
 		"GIT_COMMITTER_EMAIL=beanly@local",
 	}
 	run := func(args ...string) (string, error) {
-		cmd := gitCommand(ctx, repoDir, workTree, env, args...)
+		cmd := gitCommand(ctx, absRepo, absWork, env, args...)
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			return "", fmt.Errorf("git %s 失败: %w: %s", args[0], err, strings.TrimSpace(string(out)))
@@ -119,24 +127,28 @@ func CommitSnapshot(ctx context.Context, repoDir, workTree, message string) erro
 		return err
 	}
 	// Best-effort packing keeps the repository compact without blocking writes on failure.
-	_ = gitCommand(ctx, repoDir, workTree, env, "gc", "--auto", "--quiet").Run()
+	_ = gitCommand(ctx, absRepo, absWork, env, "gc", "--auto", "--quiet").Run()
 	return nil
 }
 
 func ListSnapshots(ctx context.Context, repoDir string) ([]GitSnapshot, error) {
-	if _, err := os.Stat(filepath.Join(repoDir, "HEAD")); errors.Is(err, os.ErrNotExist) {
+	absRepo, err := filepath.Abs(repoDir)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := os.Stat(filepath.Join(absRepo, "HEAD")); errors.Is(err, os.ErrNotExist) {
 		return []GitSnapshot{}, nil
 	} else if err != nil {
 		return nil, err
 	}
-	head, err := snapshotHead(ctx, repoDir)
+	head, err := snapshotHead(ctx, absRepo)
 	if err != nil {
 		return nil, err
 	}
 	if head == "" {
 		return []GitSnapshot{}, nil
 	}
-	cmd := gitCommand(ctx, repoDir, "", nil, "log", "--format=%H%x1f%s%x1f%cI", "refs/heads/main")
+	cmd := gitCommand(ctx, absRepo, "", nil, "log", "--format=%H%x1f%s%x1f%cI", "refs/heads/main")
 	out, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("读取快照历史失败: %w", err)
@@ -161,7 +173,11 @@ func ReadSnapshotFile(ctx context.Context, repoDir, commit, rel string) (string,
 	if clean == "." || clean == ".." || strings.HasPrefix(clean, "../") || strings.HasPrefix(clean, "/") {
 		return "", fmt.Errorf("无效的快照路径")
 	}
-	cmd := gitCommand(ctx, repoDir, "", nil, "show", commit+":"+clean)
+	absRepo, err := filepath.Abs(repoDir)
+	if err != nil {
+		return "", err
+	}
+	cmd := gitCommand(ctx, absRepo, "", nil, "show", commit+":"+clean)
 	out, err := cmd.Output()
 	if err != nil {
 		return "", fmt.Errorf("读取快照文件失败: %w", err)
