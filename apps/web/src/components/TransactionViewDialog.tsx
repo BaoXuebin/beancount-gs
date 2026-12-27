@@ -101,7 +101,7 @@ export function TransactionViewDialog({
         {t ? (
           <div className="grid gap-4">
             {error && <p className="text-sm text-destructive">{error}</p>}
-            <TransactionDetailBody t={t} raw={raw} rawLoading={rawLoading} rawError={rawError} />
+            <TransactionDetailBody ledgerId={ledgerId} t={t} raw={raw} rawLoading={rawLoading} rawError={rawError} />
           </div>
         ) : (
           <div>

@@ -614,7 +614,10 @@ type Receipt struct {
 	Currency string             `json:"currency"`
 	Date     openapi_types.Date `json:"date"`
 	Debit    string             `json:"debit"`
-	Payee    string             `json:"payee"`
+
+	// Narration 交易备注/商品明细
+	Narration *string `json:"narration,omitempty"`
+	Payee     string  `json:"payee"`
 }
 
 // Role defines model for Role.

@@ -1589,6 +1589,7 @@ components:
         amount: { type: string }
         currency: { type: string }
         payee: { type: string }
+        narration: { type: string, description: 交易备注/商品明细 }
         debit: { type: string }
         credit: { type: string }
     Transaction:

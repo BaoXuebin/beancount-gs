@@ -2995,6 +2995,8 @@ export interface components {
             amount: string;
             currency: string;
             payee: string;
+            /** @description 交易备注/商品明细 */
+            narration?: string;
             debit: string;
             credit: string;
         };

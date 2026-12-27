@@ -140,12 +140,20 @@ func (h *TransactionHandlers) SaveReceipt(c *gin.Context) {
 
 var receiptID = regexp.MustCompile(`^receipt-[a-f0-9]{64}$`)
 
+var receiptInlineTypes = map[string]string{
+	".jpg": "image/jpeg",
+	".png": "image/png",
+	".pdf": "application/pdf",
+	".txt": "text/plain; charset=utf-8",
+}
+
 func (h *TransactionHandlers) DownloadReceipt(c *gin.Context) {
 	l, ok := requireLedger(c, h.Store, "")
 	if !ok {
 		return
 	}
 	id := c.Param("receipt_id")
+	inline := c.Query("inline") == "1" || c.Query("inline") == "true"
 	if receiptID.MatchString(id) {
 		root, err := os.OpenRoot(l.DataPath)
 		if err == nil {
@@ -156,10 +164,15 @@ func (h *TransactionHandlers) DownloadReceipt(c *gin.Context) {
 					continue
 				}
 				defer file.Close()
-				c.Header("Content-Disposition", "attachment; filename="+id+ext)
 				c.Header("X-Content-Type-Options", "nosniff")
 				c.Header("Cache-Control", "private, no-store")
-				c.Header("Content-Type", "application/octet-stream")
+				if inline {
+					c.Header("Content-Disposition", "inline; filename="+id+ext)
+					c.Header("Content-Type", receiptInlineTypes[ext])
+				} else {
+					c.Header("Content-Disposition", "attachment; filename="+id+ext)
+					c.Header("Content-Type", "application/octet-stream")
+				}
 				http.ServeContent(c.Writer, c.Request, id+ext, time.Time{}, file)
 				return
 			}

@@ -1,5 +1,6 @@
 import { ReceiptDialog } from './ReceiptDialog'
-import { useEffect, useRef } from 'react'
+import { extractFileFromTransfer } from '@/lib/clipboardFile'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, ArrowUpRight, Coffee, Layers, ListPlus, MessageSquarePlus, Sparkles, Square, Wallet } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Sidebar, SidebarHeader, SidebarContent, SidebarFooter, SidebarTrigger } from '@/components/ui/sidebar'
@@ -27,6 +28,8 @@ export function ChatSidebar({ chat, ledgerId, preview, model }: {
   const ready = !model.loading && !model.error && model.data?.enabled
   const field = useRef<HTMLTextAreaElement>(null)
   const end = useRef<HTMLDivElement>(null)
+  const [pastedFile, setPastedFile] = useState<File | null>(null)
+  const [dragging, setDragging] = useState(false)
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'nearest' })
   }, [messages, busy, error])
@@ -113,8 +116,42 @@ export function ChatSidebar({ chat, ledgerId, preview, model }: {
             确认区 · {pending} <ArrowUpRight className="size-3.5" />
           </button>}
         </div>
-        <div className="rounded-xl border bg-card p-2 shadow-sm focus-within:border-primary/60">
-          <ReceiptDialog key={ledgerId} ledgerId={ledgerId} disabled={busy || creating} onSaved={chat.receiptSaved} />
+        <div
+          onPaste={e => {
+            if (busy || creating) return
+            const file = extractFileFromTransfer(e.clipboardData)
+            if (!file) return
+            e.preventDefault()
+            setPastedFile(file)
+          }}
+          onDragOver={e => {
+            if (busy || creating || !Array.from(e.dataTransfer.types).includes('Files')) return
+            e.preventDefault()
+            setDragging(true)
+          }}
+          onDragLeave={e => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false)
+          }}
+          onDrop={e => {
+            e.preventDefault()
+            setDragging(false)
+            if (busy || creating) return
+            const file = extractFileFromTransfer(e.dataTransfer)
+            if (file) setPastedFile(file)
+          }}
+          className={cn(
+            'rounded-xl border bg-card p-2 shadow-sm transition-colors focus-within:border-primary/60',
+            dragging && 'border-primary bg-primary/5 ring-2 ring-primary/20'
+          )}
+        >
+          <ReceiptDialog
+            key={ledgerId}
+            ledgerId={ledgerId}
+            disabled={busy || creating}
+            onSaved={chat.receiptSaved}
+            incomingFile={pastedFile}
+            onIncomingHandled={() => setPastedFile(null)}
+          />
           <textarea ref={field} aria-label="账本消息" value={input} disabled={busy || creating}
             onChange={e => chat.setInput(e.target.value)}
             onKeyDown={e => {
@@ -123,7 +160,7 @@ export function ChatSidebar({ chat, ledgerId, preview, model }: {
                 void chat.send()
               }
             }}
-            placeholder={!automatic && pending ? '继续补充，或告诉我哪里需要调整…' : '记账、开户、查流水或分析收支…'}
+            placeholder={!automatic && pending ? '继续补充，或告诉我哪里需要调整…' : '记账、开户、查流水或分析收支，支持 Ctrl+V 粘贴图片/文件…'}
             className="block min-h-20 w-full resize-none bg-transparent p-1 text-sm outline-none placeholder:text-muted-foreground" />
           <div className="flex items-center justify-between pl-1">
             <span className={cn('text-[11px]', automatic ? 'font-medium text-primary' : 'text-muted-foreground')}>

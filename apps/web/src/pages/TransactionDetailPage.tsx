@@ -97,7 +97,7 @@ export function TransactionDetailPage() {
       {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
 
       <div className="mt-4 grid gap-4">
-        <TransactionDetailBody t={t} raw={raw.data} rawLoading={raw.loading} rawError={raw.error} />
+        <TransactionDetailBody ledgerId={ledgerId} t={t} raw={raw.data} rawLoading={raw.loading} rawError={raw.error} />
       </div>
 
       <Dialog open={confirmOpen} onOpenChange={(open) => !open && setConfirmOpen(false)}>

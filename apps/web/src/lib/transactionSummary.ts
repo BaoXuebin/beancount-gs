@@ -17,3 +17,9 @@ export function transactionSummary(t: Transaction) {
   const display = flows.length ? Math.abs(value) : value
   return { account: leg.account, amount: sign + amounts.format(display) + ' ' + currency, flow }
 }
+
+const RECEIPT_LINK_RE = /^receipt-[a-f0-9]{64}$/
+
+export function receiptIds(t: Transaction): string[] {
+  return (t.links ?? []).filter((id) => RECEIPT_LINK_RE.test(id))
+}

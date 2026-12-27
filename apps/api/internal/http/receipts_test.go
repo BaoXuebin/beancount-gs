@@ -39,7 +39,7 @@ func TestReceiptUpload(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	const receipt = `{"single":true,"date":"2026-08-02","amount":"12.34","currency":"CNY","payee":"Cafe","debit":"Expenses:Food","credit":"Assets:Cash"}`
+	const receipt = `{"single":true,"date":"2026-08-02","amount":"12.34","currency":"CNY","payee":"Cafe","narration":"拿铁咖啡","debit":"Expenses:Food","credit":"Assets:Cash"}`
 	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, `{"choices":[{"message":{"content":%q}}]}`, receipt)
 	}))
@@ -71,7 +71,7 @@ func TestReceiptUpload(t *testing.T) {
 		return w.Body.String()
 	}
 	var preview struct{ Receipt ledger.Receipt }
-	if json.Unmarshal([]byte(call(h.RecognizeReceipt, true, 200)), &preview) != nil || preview.Receipt.Amount != "12.34" {
+	if json.Unmarshal([]byte(call(h.RecognizeReceipt, true, 200)), &preview) != nil || preview.Receipt.Amount != "12.34" || preview.Receipt.Narration != "拿铁咖啡" {
 		t.Fatal("incorrect preview")
 	}
 	call(h.SaveReceipt, true, 204)
@@ -79,5 +79,15 @@ func TestReceiptUpload(t *testing.T) {
 	call(h.DownloadReceipt, false, 401)
 	if call(h.DownloadReceipt, true, 200) != "Cafe 12.34" {
 		t.Fatal("file changed")
+	}
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Set("user", &user)
+	c.Params = gin.Params{{Key: "ledger_id", Value: l.ID}, {Key: "receipt_id", Value: fmt.Sprintf("receipt-%x", sha256.Sum256([]byte("Cafe 12.34")))}}
+	c.Request = httptest.NewRequest("GET", "/?inline=1", nil)
+	h.DownloadReceipt(c)
+	c.Writer.WriteHeaderNow()
+	if w.Code != 200 || !strings.HasPrefix(w.Header().Get("Content-Type"), "text/plain") || !strings.HasPrefix(w.Header().Get("Content-Disposition"), "inline;") {
+		t.Fatalf("inline download failed: %d %q %q", w.Code, w.Header().Get("Content-Type"), w.Header().Get("Content-Disposition"))
 	}
 }

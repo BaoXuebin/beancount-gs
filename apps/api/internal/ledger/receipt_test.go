@@ -49,7 +49,7 @@ func TestReceiptIntegration(t *testing.T) {
 	worker := beancount.NewWorker()
 	defer worker.Close()
 	svc := &Service{Store: store, Engine: worker}
-	r := Receipt{Date: "2026-08-02", Payee: "Test", Amount: "12.34", Currency: "CNY", Debit: "Expenses:Food", Credit: "Assets:Cash"}
+	r := Receipt{Date: "2026-08-02", Payee: "Test", Narration: "水果玉米、鸡蛋等日用品", Amount: "12.34", Currency: "CNY", Debit: "Expenses:Food", Credit: "Assets:Cash"}
 	actor := Actor{UserID: user.ID, Login: "alice"}
 	f := ReceiptFile{[]byte("receipt"), ".txt"}
 	if err := svc.SaveReceipt(ctx, ledgerRow, r, f, "", 0, actor); err != nil {
@@ -59,7 +59,7 @@ func TestReceiptIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	matches, err := svc.ReceiptMatches(ctx, ledgerRow, r)
-	if err != nil || len(matches) != 1 {
+	if err != nil || len(matches) != 1 || matches[0].Narration != r.Narration {
 		t.Fatal(err, matches)
 	}
 	f.Data = []byte("second")

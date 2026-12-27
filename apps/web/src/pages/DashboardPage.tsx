@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
-import { ArrowRight, ArrowDownLeft, ArrowUpRight, Eye, EyeOff, ReceiptText, ShieldAlert } from 'lucide-react'
+import { ArrowRight, ArrowDownLeft, ArrowUpRight, Eye, EyeOff, Paperclip, ReceiptText, ShieldAlert } from 'lucide-react'
 import type { InsightsResponse, Ledger, StatsPoint, TransactionListResponse } from '@/api/types'
 import { useFetch } from '@/api/useFetch'
 import { RecordActions } from '@/components/RecordActions'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
-import { transactionSummary } from '@/lib/transactionSummary'
+import { receiptIds, transactionSummary } from '@/lib/transactionSummary'
 
 const money = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
@@ -149,12 +149,24 @@ function MonthlyActivity({ base, month, revision, hidden }: { base: string; mont
             <p className="py-10 text-center text-sm text-muted-foreground">这个月还没有流水</p>
           ) : recent.data.items.map(t => {
             const { account, amount, flow } = transactionSummary(t)
+            const attachments = receiptIds(t).length
             const Icon = flow > 0 ? ArrowDownLeft : flow < 0 ? ArrowUpRight : ReceiptText
             return (
               <Link key={t.id} to={base + '/transactions/' + t.id} className="flex items-center gap-2.5 border-t py-2 text-[13px] hover:text-primary">
                 <span className={cn('grid size-7 shrink-0 place-items-center rounded-full', flow > 0 ? 'bg-accent text-primary' : 'bg-muted text-muted-foreground')}><Icon className="size-4" /></span>
                 <div className="min-w-0 flex-1 lg:grid lg:grid-cols-2 lg:items-center">
-                  <p className="truncate font-medium">{t.payee || t.narration || '未命名交易'}</p>
+                  <p className="flex items-center gap-1.5 truncate font-medium">
+                    <span className="truncate">{t.payee || t.narration || '未命名交易'}</span>
+                    {attachments > 0 && (
+                      <span
+                        className="inline-flex shrink-0 items-center gap-0.5 text-xs font-normal text-muted-foreground"
+                        title={`含 ${attachments} 个附件凭证`}
+                      >
+                        <Paperclip className="size-3.5" />
+                        {attachments > 1 && <span>{attachments}</span>}
+                      </span>
+                    )}
+                  </p>
                   <p className="mt-0.5 truncate text-xs text-muted-foreground">{t.date.slice(5)} · {account || '无金额分录'}</p>
                 </div>
                 <span className={cn('max-w-[51%] text-right font-medium break-all', flow > 0 && 'text-primary')}>{hidden ? '••••••' : amount}</span>
