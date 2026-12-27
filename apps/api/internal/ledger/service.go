@@ -91,7 +91,7 @@ func (s *Service) createLocked(ctx context.Context, l db.Ledger, t Transaction, 
 		if err := receipt.save(l); err != nil {
 			return nil, err
 		}
-		text += "\n\n" + receipt.directive(t.Date, t.Postings[1].Account)
+		text += "\n\n" + receipt.directive(l.DataPath, t.Date, t.Postings[1].Account)
 	}
 	if err := repository.AppendMonthTransaction(l.DataPath, monthStr, text); err != nil {
 		if receipt != nil {
@@ -159,7 +159,7 @@ func (s *Service) Update(ctx context.Context, l db.Ledger, id string, t Transact
 	}
 	oldLines := splitTextLines(oldText)
 	newLines := splitTextLines(text)
-	if t.Date[:7] == old.Date[:7] {
+	if t.Date[:7] == old.Date[:7] || oldFile == indexPath(l) {
 		if err := repository.ReplaceLinesByNormalizedMatch(oldFile, oldLines, newLines); err != nil {
 			return nil, fmt.Errorf("replace transaction: %w", err)
 		}
@@ -251,7 +251,7 @@ func (s *Service) monthFilePath(l db.Ledger, date string) (string, error) {
 	if err != nil {
 		return "", ErrInvalidDate
 	}
-	return filepath.Join(l.DataPath, "month", m.Format("2006-01")+".bean"), nil
+	return repository.DirectivePath(l.DataPath, "month", m.Format("2006-01")+".bean"), nil
 }
 
 func (s *Service) audit(ctx context.Context, l db.Ledger, actor Actor, action, object string) error {

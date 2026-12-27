@@ -190,9 +190,26 @@ func formatRate(r float64) string {
 	return fmt.Sprintf("%.6f", r)
 }
 
-// readCurrencyMeta 读取 .beancount-gs/currency.json（不存在则返回空表）。
+const currencyComment = "; beanly-currency "
+
 func readCurrencyMeta(dataPath string) (map[string]currencyMeta, error) {
 	result := map[string]currencyMeta{}
+	if repository.SingleFile(dataPath) {
+		data, err := os.ReadFile(filepath.Join(dataPath, "index.bean"))
+		if err != nil {
+			return nil, err
+		}
+		for _, line := range strings.Split(string(data), "\n") {
+			if raw, ok := strings.CutPrefix(line, currencyComment); ok {
+				var item currencyMetaFile
+				if err := json.Unmarshal([]byte(raw), &item); err != nil {
+					return nil, err
+				}
+				result[item.Currency] = currencyMeta{Name: item.Name, Symbol: item.Symbol}
+			}
+		}
+		return result, nil
+	}
 	path := filepath.Join(dataPath, ".beancount-gs", "currency.json")
 	content, err := os.ReadFile(path)
 	if err != nil {
@@ -216,6 +233,13 @@ func readCurrencyMeta(dataPath string) (map[string]currencyMeta, error) {
 
 // writeCurrencyMeta 合并写入单个币种元数据（相同代码覆盖）。
 func writeCurrencyMeta(dataPath, code, name, symbol string) error {
+	if repository.SingleFile(dataPath) {
+		data, err := json.Marshal(currencyMetaFile{Currency: code, Name: name, Symbol: symbol})
+		if err != nil {
+			return err
+		}
+		return repository.AppendIndex(dataPath, currencyComment+string(data))
+	}
 	meta, err := readCurrencyMeta(dataPath)
 	if err != nil {
 		return err
@@ -240,7 +264,7 @@ func writeCurrencyMeta(dataPath, code, name, symbol string) error {
 // readLatestPrices 解析 price/prices.bean，返回每个币种相对 operating 的最新价格。
 func readLatestPrices(dataPath, operating string) (map[string]struct{ Price, PriceDate string }, error) {
 	result := map[string]struct{ Price, PriceDate string }{}
-	path := filepath.Join(dataPath, "price", "prices.bean")
+	path := repository.DirectivePath(dataPath, "price", "prices.bean")
 	content, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {

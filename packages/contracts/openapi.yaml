@@ -208,7 +208,7 @@ paths:
                 items: { $ref: "#/components/schemas/Ledger" }
     post:
       tags: [ledgers]
-      summary: 新建账本（按模板初始化 bean 文件结构）
+      summary: 新建账本（可选模板或空白单文件）
       requestBody:
         required: true
         content:
@@ -1479,6 +1479,7 @@ components:
       type: object
       required: [name, operating_currency]
       properties:
+        use_template: { type: boolean, default: true, description: 关闭后仅创建空的 index.bean }
         name: { type: string }
         operating_currency: { type: string, default: CNY }
         start_date: { type: string, format: date }

@@ -24,8 +24,12 @@ type ReceiptFile struct {
 
 func (f ReceiptFile) link() string { return fmt.Sprintf("receipt-%x", sha256.Sum256(f.Data)) }
 func (f ReceiptFile) name() string { return "documents/" + f.link() + f.Extension }
-func (f ReceiptFile) directive(date, account string) string {
-	return fmt.Sprintf("%s document %s \"../%s\" ^%s", date, account, f.name(), f.link())
+func (f ReceiptFile) directive(root, date, account string) string {
+	name := f.name()
+	if !repository.SingleFile(root) {
+		name = "../" + name
+	}
+	return fmt.Sprintf("%s document %s \"%s\" ^%s", date, account, name, f.link())
 }
 
 var ErrReceiptExists = errors.New("该文件已归档，未重复记账")
@@ -174,7 +178,7 @@ func (s *Service) SaveReceipt(ctx context.Context, l db.Ledger, r Receipt, f Rec
 				break
 			}
 		}
-		if err = repository.LinkReceipt(path, splitTextLines(raw), f.link(), f.directive(t.Date, account)); err != nil {
+		if err = repository.LinkReceipt(path, splitTextLines(raw), f.link(), f.directive(l.DataPath, t.Date, account)); err != nil {
 			f.remove(l)
 			return err
 		}

@@ -34,7 +34,7 @@ type ServerInterface interface {
 	// 当前用户可访问的账本列表
 	// (GET /ledgers)
 	GetLedgers(c *gin.Context)
-	// 新建账本（按模板初始化 bean 文件结构）
+	// 新建账本（可选模板或空白单文件）
 	// (POST /ledgers)
 	PostLedgers(c *gin.Context)
 	// 从备份 zip 导入并新建账本

@@ -9,6 +9,9 @@ import (
 // AppendMonthTransaction 将交易文本追加到对应月份的 bean 文件；
 // 文件不存在时创建并登记到 month/months.bean 的 include。
 func AppendMonthTransaction(dataPath, month, content string) error {
+	if SingleFile(dataPath) {
+		return appendLine(filepath.Join(dataPath, "index.bean"), content)
+	}
 	dir := filepath.Join(dataPath, "month")
 	file := filepath.Join(dir, month+".bean")
 	if _, err := os.Stat(file); errors.Is(err, os.ErrNotExist) {
@@ -27,6 +30,9 @@ func AppendMonthTransaction(dataPath, month, content string) error {
 
 // AppendPrice 追加一条 price 指令到 price/prices.bean。
 func AppendPrice(dataPath, line string) error {
+	if SingleFile(dataPath) {
+		return appendLine(filepath.Join(dataPath, "index.bean"), line)
+	}
 	dir := filepath.Join(dataPath, "price")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -36,11 +42,18 @@ func AppendPrice(dataPath, line string) error {
 
 // AppendEvent 追加一条 event 指令到 event/events.bean。
 func AppendEvent(dataPath, line string) error {
+	if SingleFile(dataPath) {
+		return appendLine(filepath.Join(dataPath, "index.bean"), line)
+	}
 	dir := filepath.Join(dataPath, "event")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
 	return appendLine(filepath.Join(dir, "events.bean"), line)
+}
+
+func AppendIndex(root, content string) error {
+	return appendLine(filepath.Join(root, "index.bean"), content)
 }
 
 func appendLine(path, content string) error {

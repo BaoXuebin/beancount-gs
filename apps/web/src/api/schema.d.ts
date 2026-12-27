@@ -351,7 +351,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** 新建账本（按模板初始化 bean 文件结构） */
+        /** 新建账本（可选模板或空白单文件） */
         post: {
             parameters: {
                 query?: never;
@@ -2905,6 +2905,11 @@ export interface components {
             created_at?: string;
         };
         LedgerCreate: {
+            /**
+             * @description 关闭后仅创建空的 index.bean
+             * @default true
+             */
+            use_template: boolean;
             name: string;
             /** @default CNY */
             operating_currency: string;

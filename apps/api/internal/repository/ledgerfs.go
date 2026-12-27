@@ -9,6 +9,38 @@ import (
 	"strings"
 )
 
+// InitEmptyLedger creates only the entry point, without preconfigured directives.
+func InitEmptyLedger(root string) error {
+	if err := os.MkdirAll(root, 0755); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(filepath.Join(root, "index.bean"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
+	if err != nil {
+		return err
+	}
+	return f.Close()
+}
+
+// SingleFile infers the layout from the ledger itself so ZIP restores need no sidecar.
+func SingleFile(root string) bool {
+	if info, err := os.Stat(filepath.Join(root, "index.bean")); err != nil || !info.Mode().IsRegular() {
+		return false
+	}
+	for _, name := range []string{"includes.bean", "account", "month", "event", "price"} {
+		if _, err := os.Stat(filepath.Join(root, name)); !os.IsNotExist(err) {
+			return false
+		}
+	}
+	return true
+}
+
+func DirectivePath(root, dir, file string) string {
+	if SingleFile(root) {
+		return filepath.Join(root, "index.bean")
+	}
+	return filepath.Join(root, dir, file)
+}
+
 // InitLedgerFiles 从模板目录初始化账本文件结构，并替换 %startDate% / %operatingCurrency% 占位符。
 // 目标已存在的文件不会被覆盖。
 func InitLedgerFiles(dataPath, templateDir, startDate, operatingCurrency string) error {

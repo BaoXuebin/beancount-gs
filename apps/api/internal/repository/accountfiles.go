@@ -17,6 +17,10 @@ type AccountDirective struct {
 // ReadAccountFiles 解析 account/*.bean 中的 open / close 指令。
 func ReadAccountFiles(dataPath string) ([]AccountDirective, error) {
 	dir := filepath.Join(dataPath, "account")
+	single := SingleFile(dataPath)
+	if single {
+		dir = dataPath
+	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -26,7 +30,7 @@ func ReadAccountFiles(dataPath string) ([]AccountDirective, error) {
 	}
 	directives := make([]AccountDirective, 0)
 	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".bean") {
+		if (single && entry.Name() != "index.bean") || entry.IsDir() || !strings.HasSuffix(entry.Name(), ".bean") {
 			continue
 		}
 		content, err := os.ReadFile(filepath.Join(dir, entry.Name()))
@@ -68,6 +72,13 @@ type AccountDirectiveLine struct {
 
 // AppendAccountDirectiveBatch 按账户类型文件分组批量追加 open / close 指令。
 func AppendAccountDirectiveBatch(dataPath string, items []AccountDirectiveLine) error {
+	if SingleFile(dataPath) && len(items) > 0 {
+		lines := make([]string, len(items))
+		for i, item := range items {
+			lines[i] = item.Line
+		}
+		return appendLine(filepath.Join(dataPath, "index.bean"), strings.Join(lines, "\n"))
+	}
 	if len(items) == 0 {
 		return nil
 	}
@@ -92,6 +103,9 @@ func AppendAccountDirectiveBatch(dataPath string, items []AccountDirectiveLine) 
 
 // AppendAccountDirective 追加 open / close 指令到对应账户类型的文件（account/<prefix>.bean）。
 func AppendAccountDirective(dataPath, prefix, line string) error {
+	if SingleFile(dataPath) {
+		return appendLine(filepath.Join(dataPath, "index.bean"), line)
+	}
 	dir := filepath.Join(dataPath, "account")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err

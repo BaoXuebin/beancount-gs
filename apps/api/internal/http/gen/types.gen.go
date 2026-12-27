@@ -538,6 +538,9 @@ type LedgerCreate struct {
 	OpeningBalances   *string             `json:"opening_balances,omitempty"`
 	OperatingCurrency string              `json:"operating_currency"`
 	StartDate         *openapi_types.Date `json:"start_date,omitempty"`
+
+	// UseTemplate 关闭后仅创建空的 index.bean
+	UseTemplate *bool `json:"use_template,omitempty"`
 }
 
 // LocalAccount defines model for LocalAccount.

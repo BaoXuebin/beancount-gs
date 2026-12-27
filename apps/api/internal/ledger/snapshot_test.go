@@ -15,7 +15,9 @@ func TestCreateTransactionSnapshotsWhenEnabled(t *testing.T) {
 	l.IsBak = true
 	snapshotRoot := filepath.Join(t.TempDir(), "git-backups")
 	svc.SnapshotRoot = snapshotRoot
-	writeTestFile(t, filepath.Join(l.DataPath, "index.bean"), "option \"operating_currency\" \"CNY\"\n")
+	writeTestFile(t, filepath.Join(l.DataPath, "index.bean"), "option \"operating_currency\" \"CNY\"\ninclude \"includes.bean\"\n")
+	writeTestFile(t, filepath.Join(l.DataPath, "includes.bean"), "include \"month/months.bean\"\n")
+	writeTestFile(t, filepath.Join(l.DataPath, "month", "months.bean"), "")
 	seedPostingAccounts(t, l)
 	svc.Engine = &fakeEngine{rows: []beancount.Row{
 		{"id": "txn-1", "date": "2026-08-02", "payee": "a", "narration": "b"},

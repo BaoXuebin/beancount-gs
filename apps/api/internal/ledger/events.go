@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -28,7 +27,7 @@ var (
 )
 
 func eventsFilePath(l db.Ledger) string {
-	return filepath.Join(l.DataPath, "event", "events.bean")
+	return repository.DirectivePath(l.DataPath, "event", "events.bean")
 }
 
 func normalizeEvent(ev Event) (Event, error) {
